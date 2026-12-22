@@ -1,0 +1,20 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "quito-a-la-vista",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	"routes": [{ "pattern": "integroecuador.dev", "custom_domain": true }],
+	"workers_dev": false,
+	"assets": { "binding": "ASSETS" },
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "quito-a-la-vista",
+			"database_id": "933ba463-c122-4bcc-82d8-8bf83a1467e2",
+			"migrations_dir": "db/migrations"
+		}
+	],
+	"r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "quito-a-la-vista-fotos" }],
+	// Solo errores: sin registrar cada visita ni su dirección IP.
+	"observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

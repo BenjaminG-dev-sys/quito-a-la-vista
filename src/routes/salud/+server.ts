@@ -1,9 +1,9 @@
+import { env } from 'cloudflare:workers';
 import { json } from '@sveltejs/kit';
-import { sql } from '#lib/server/db.ts';
 
 export async function GET() {
 	try {
-		await sql`select 1 from public_reports limit 1`;
+		await env.DB.prepare('select 1 from public_reports limit 1').first();
 		return json({ estado: 'ok' });
 	} catch (error) {
 		console.error('La base de datos no responde o le faltan migraciones:', error);

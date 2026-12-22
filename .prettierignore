@@ -4,3 +4,6 @@ LICENSE
 build/
 playwright-report/
 test-results/
+.wrangler/
+.hallmark/
+.e2e-state/

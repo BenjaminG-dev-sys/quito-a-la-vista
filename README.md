@@ -1,79 +1,113 @@
-# Quito a la Vista
+<div align="center">
+
+<a href="https://integroecuador.dev"><img src="docs/marca.png" alt="Quito a la Vista" width="640"></a>
+
+<h1>Quito a la Vista</h1>
+
+Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y contenedores dañados en Quito.
+
+**[Abrir el mapa](https://integroecuador.dev)** &nbsp;|&nbsp; [Reportar un daño](https://integroecuador.dev/reportar) &nbsp;|&nbsp; [Descargar los datos](https://integroecuador.dev/datos/reportes.csv)
 
 [![CI](https://github.com/BenjaminG-dev-sys/quito-a-la-vista/actions/workflows/ci.yml/badge.svg)](https://github.com/BenjaminG-dev-sys/quito-a-la-vista/actions/workflows/ci.yml)
-[![Licencia: AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-blue)](LICENSE)
+[![Licencia: AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-1f1714)](LICENSE)
+[![Datos: ODbL](https://img.shields.io/badge/datos-ODbL-f08a78)](https://opendatacommons.org/licenses/odbl/1-0/)
 
-Mapa público y abierto de daños urbanos en Quito: baches, socavones, fugas de agua, luminarias y contenedores de basura dañados.
+</div>
 
-> [!NOTE]
-> El proyecto está en construcción. Hoy existe la base técnica; todavía no hay mapa ni se reciben reportes.
+![Mapa de Quito con los daños marcados, junto a la lista de reportes](docs/portada.png)
 
-## Por qué
+## Qué puedes hacer
 
-En Quito, cada entidad recibe los reportes de daños por su propio canal. No encontramos un lugar público que muestre qué se reportó, dónde y cuánto tiempo lleva sin arreglo.
+- Ver los daños en un mapa o en una lista, por tipo y por estado.
+- Reportar desde el celular, sin crear una cuenta.
+- Confirmar si un daño sigue ahí o si ya lo arreglaron.
+- Compartir un reporte por WhatsApp.
+- Descargar todos los datos en CSV o GeoJSON.
 
-Este proyecto responde al [Problema 8](https://soluciones.redplanettribe.org/problemas/8) de la comunidad Red Planet Tribe.
+Responde al [Problema 8](https://soluciones.redplanettribe.org/problemas/8) de la comunidad Red Planet Tribe.
 
-## Qué hará
+> [!IMPORTANT]
+> Quito a la Vista **no es un canal oficial** y no envía los reportes al Municipio.
 
-- [x] Base del proyecto
-- [ ] Mapa de Quito con filtros y vista de lista
-- [ ] Reportar un daño desde el celular, sin crear cuenta
-- [ ] Revisar cada reporte antes de publicarlo
-- [ ] Confirmar, compartir y descargar los datos
-- [ ] Sitio público
+## En el celular
 
-Quito a la Vista **no es un canal oficial** y no enviará los reportes al Municipio.
+|                                          Mapa                                           |                                            Reportar                                            |                                                Ficha                                                |
+| :-------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------: |
+| <img src="docs/celular-mapa.png" alt="Mapa y lista de daños en un celular" width="250"> | <img src="docs/celular-reportar.png" alt="Formulario para elegir el tipo de daño" width="250"> | <img src="docs/celular-ficha.png" alt="Ficha de un daño con su estado, fecha y fuente" width="250"> |
+
+## De dónde salen los datos
+
+El mapa empezó con daños informados por la prensa. Cada uno muestra el medio, el enlace y la fecha; su ubicación puede ser aproximada. Los demás los envían las personas y se revisan antes de publicarse.
+
+Un daño que nadie confirma en 60 días pasa a «Sin confirmar». Más reportes en un barrio no significan que tenga más daños.
 
 ## Inicio rápido
 
-Necesitas [Docker](https://docs.docker.com/get-started/get-docker/).
+Necesitas Node.js 24 y pnpm 10. No hace falta una cuenta de Cloudflare.
 
 ```bash
 git clone https://github.com/BenjaminG-dev-sys/quito-a-la-vista.git
 cd quito-a-la-vista
-docker compose up --build
-```
-
-Abre <http://localhost:3000>. Para comprobar la base de datos, abre <http://localhost:3000/salud>.
-
-## Desarrollo
-
-Necesitas Node.js 24 y pnpm 10.
-
-```bash
-cp .env.example .env
-docker compose up -d db
 pnpm install
-node --env-file=.env scripts/migrate.js
+cp .dev.vars.example .dev.vars   # elige la contraseña del panel
+pnpm db:migrate
 pnpm dev
 ```
 
-| Comando                       | Qué hace                                                 |
-| ----------------------------- | -------------------------------------------------------- |
-| `pnpm lint`                   | Revisa estilo y errores comunes                          |
-| `pnpm check`                  | Revisa los tipos                                         |
-| `pnpm test`                   | Prueba las reglas y la base de datos; no necesita Docker |
-| `pnpm build && pnpm test:e2e` | Prueba el sitio en un navegador                          |
-| `pnpm licenses:check`         | Falla si una dependencia no es abierta                   |
+Abre <http://localhost:6767>. El panel de revisión está en `/revisar`.
+
+Para cargar en tu copia los mismos reportes de prensa:
+
+```bash
+pnpm wrangler d1 execute DB --local --file db/reportes-prensa.sql
+```
+
+| Comando                       | Qué hace                                     |
+| ----------------------------- | -------------------------------------------- |
+| `pnpm lint` y `pnpm check`    | Revisan estilo, errores comunes y tipos      |
+| `pnpm test`                   | Prueba las reglas con una base D1 local      |
+| `pnpm build && pnpm test:e2e` | Prueba el recorrido completo en un navegador |
+| `pnpm licenses:check`         | Falla si una dependencia no es abierta       |
 
 ## Cómo funciona
 
-| Parte                | Tecnología                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Web y API            | [SvelteKit](https://svelte.dev/docs/kit)                                                                                            |
-| Base de datos        | [PostgreSQL](https://www.postgresql.org) con [PostGIS](https://postgis.net)                                                         |
-| Mapa (próxima etapa) | [MapLibre](https://maplibre.org), [OpenFreeMap](https://openfreemap.org) y [OpenStreetMap](https://www.openstreetmap.org/copyright) |
+| Parte          | Tecnología                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Web y API      | [SvelteKit](https://svelte.dev/docs/kit)                                                                                            |
+| Datos          | SQLite, en [Cloudflare D1](https://developers.cloudflare.com/d1/)                                                                   |
+| Fotos          | [Cloudflare R2](https://developers.cloudflare.com/r2/)                                                                              |
+| Mapa           | [MapLibre](https://maplibre.org), [OpenFreeMap](https://openfreemap.org) y [OpenStreetMap](https://www.openstreetmap.org/copyright) |
+| Letra e iconos | Host Grotesk, Geist Mono y [Lucide](https://lucide.dev)                                                                             |
 
-Todo el software es de código abierto. No usa Google Maps, Mapbox ni claves de API.
+Todo el código y sus dependencias son abiertos, sin Google Maps, Mapbox ni claves de API. El sitio público se aloja en Cloudflare, que es un servicio privado; el proyecto funciona completo en tu computadora sin él.
 
 ## Privacidad
 
-Estas reglas guían el diseño:
+- Un reporte es privado hasta que una persona lo aprueba. Toda lectura pública pasa por la vista `public_reports`.
+- Las fotos pierden sus metadatos. Quien revisa cubre caras y placas, y la original se borra al publicar.
+- No hay cuentas, analítica ni publicidad. La dirección IP no se guarda.
 
-- Un reporte es privado hasta que una persona lo aprueba. La base de datos lo separa en la vista `public_reports`.
-- No habrá cuentas para vecinos ni analítica de terceros.
-- Las fotos perderán sus metadatos, y las caras y placas se difuminarán antes de publicar.
+El detalle está en [integroecuador.dev/acerca](https://integroecuador.dev/acerca#privacidad).
+
+## Publicar tu propia copia
+
+1. Crea los recursos con `pnpm wrangler d1 create quito-a-la-vista` y `pnpm wrangler r2 bucket create quito-a-la-vista-fotos`.
+2. En `wrangler.jsonc`, cambia `database_id` y el dominio de `routes` por los tuyos.
+3. Publica con `pnpm run deploy`.
+4. Define la contraseña del panel con `pnpm wrangler secret put ADMIN_PASSWORD`.
+
+Para otra ciudad, reemplaza también el límite en `src/lib/geo/`.
+
+## Marca
+
+El logo es el rombo de las señales del mapa con una Q adentro. Está en [`docs/logo.svg`](docs/logo.svg).
+
+| Color                                                  | Hex       | Uso                             |
+| ------------------------------------------------------ | --------- | ------------------------------- |
+| ![](https://img.shields.io/badge/-1f1714-1f1714) Tinta | `#1f1714` | Texto, botones y daños abiertos |
+| ![](https://img.shields.io/badge/-f8f4f1-f8f4f1) Papel | `#f8f4f1` | Fondo                           |
+| ![](https://img.shields.io/badge/-f08a78-f08a78) Coral | `#f08a78` | Acento del logo                 |
+| ![](https://img.shields.io/badge/-21763c-21763c) Verde | `#21763c` | Daños arreglados                |
 
 ## Contribuir
 
@@ -81,6 +115,6 @@ Las ideas y los errores se reciben en los [issues](https://github.com/BenjaminG-
 
 ## Licencia
 
-El código usa la licencia [AGPL-3.0](LICENSE). Los reportes se publicarán con la licencia [ODbL](https://opendatacommons.org/licenses/odbl/).
+El código usa la licencia [AGPL-3.0](LICENSE). Los reportes se publican con la licencia [ODbL](https://opendatacommons.org/licenses/odbl/).
 
 Creado por [BenjaminG-dev-sys](https://github.com/BenjaminG-dev-sys).

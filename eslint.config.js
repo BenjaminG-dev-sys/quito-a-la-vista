@@ -6,7 +6,15 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default defineConfig(
-	globalIgnores(['.svelte-kit/', 'build/', 'playwright-report/', 'test-results/']),
+	globalIgnores([
+		'.svelte-kit/',
+		'build/',
+		'.wrangler/',
+		'.e2e-state/',
+		'.hallmark/',
+		'playwright-report/',
+		'test-results/'
+	]),
 	js.configs.recommended,
 	ts.configs.recommended,
 	svelte.configs.recommended,
@@ -14,8 +22,12 @@ export default defineConfig(
 	svelte.configs.prettier,
 	{
 		languageOptions: { globals: { ...globals.browser, ...globals.node } },
-		// TypeScript ya detecta nombres sin definir.
-		rules: { 'no-undef': 'off' }
+		rules: {
+			// TypeScript ya detecta nombres sin definir.
+			'no-undef': 'off',
+			// El sitio siempre vive en la raíz del dominio, sin una ruta base.
+			'svelte/no-navigation-without-resolve': 'off'
+		}
 	},
 	{
 		files: ['**/*.svelte', '**/*.svelte.ts'],

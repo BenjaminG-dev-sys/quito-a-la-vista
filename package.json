@@ -9,22 +9,24 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
-		"start": "node build",
-		"migrate": "node scripts/migrate.js",
+		"preview": "vite preview",
+		"db:migrate": "wrangler d1 migrations apply DB --local",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"lint": "eslint . && prettier --check .",
 		"format": "prettier --write .",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"licenses:check": "node scripts/check-licenses.js"
+		"licenses:check": "node scripts/check-licenses.js",
+		"deploy": "vite build && wrangler d1 migrations apply DB --remote && wrangler deploy"
 	},
 	"devDependencies": {
-		"@electric-sql/pglite": "^0.6.4",
-		"@electric-sql/pglite-postgis": "^0.3.4",
+		"@cloudflare/workers-types": "^5.20261217.1",
 		"@eslint/js": "^10.0.1",
+		"@fontsource-variable/geist-mono": "^5.3.1",
+		"@fontsource-variable/host-grotesk": "^5.3.1",
 		"@playwright/test": "^1.66.1",
-		"@sveltejs/adapter-node": "^6.0.8",
+		"@sveltejs/adapter-cloudflare": "^9.1.0",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@types/node": "^24.19.5",
@@ -32,6 +34,8 @@
 		"eslint-config-prettier": "^10.2.0",
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.15.1",
+		"lucide-static": "^1.95.0",
+		"maplibre-gl": "^6.23.1",
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
 		"svelte": "^5.57.3",
@@ -39,10 +43,8 @@
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.77.0",
 		"vite": "^8.3.8",
-		"vitest": "^5.1.2"
-	},
-	"dependencies": {
-		"postgres": "^4.3.0"
+		"vitest": "^5.1.2",
+		"wrangler": "^4.177.0"
 	},
 	"description": "Mapa público y abierto de daños urbanos en Quito",
 	"license": "AGPL-3.0-only",

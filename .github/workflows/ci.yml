@@ -37,18 +37,6 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: cp .dev.vars.example .dev.vars
       - run: pnpm build
-        env: { DATABASE_URL: 'postgres://build' }
       - run: pnpm test:e2e
-
-  contenedor:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - run: docker compose up --build --detach --wait --wait-timeout 180
-      - run: curl --fail --silent --show-error http://localhost:3000/salud
-      - name: Migrar otra vez no cambia nada
-        run: docker compose exec -T web node scripts/migrate.js
-      - if: failure()
-        run: docker compose logs

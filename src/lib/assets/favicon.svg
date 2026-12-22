@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#b3261e" d="M16 2a10 10 0 0 0-10 10c0 7.5 10 18 10 18s10-10.500 10-18A10 10 0 0 0 16 2Z"/><circle cx="16" cy="12" r="4" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<title>Quito a la Vista</title>
+	<rect x="11" y="11" width="42" height="42" rx="7" transform="rotate(45 32 32)" fill="#1f1714"/>
+	<circle cx="32" cy="31" r="10.5" fill="none" stroke="#fbf9f6" stroke-width="5.5"/>
+	<path d="M36.5 35.5 44 43" stroke="#f08a78" stroke-width="5.5" stroke-linecap="round"/>
+</svg>
