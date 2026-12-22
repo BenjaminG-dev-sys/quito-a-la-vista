@@ -1,0 +1,43 @@
+import { execSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+
+const open = new Set([
+	'0BSD',
+	'AGPL-3.0-only',
+	'Apache-2.0',
+	'BlueOak-1.0.0',
+	'BSD-2-Clause',
+	'BSD-3-Clause',
+	'CC0-1.0',
+	'GPL-2.0-or-later',
+	'ISC',
+	'LGPL-3.0-or-later',
+	'MIT',
+	'MIT-0',
+	'MPL-2.0',
+	'Python-2.0',
+	'Unlicense',
+	'Zlib'
+]);
+
+/**
+ * Con OR basta una licencia abierta; con AND deben serlo todas.
+ * @param {string} expression
+ */
+export function isOpen(expression) {
+	return expression
+		.replace(/[()]/g, '')
+		.split(' OR ')
+		.some((option) => option.split(' AND ').every((license) => open.has(license.trim())));
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+	/** @type {Record<string, { name: string }[]>} */
+	const found = JSON.parse(execSync('pnpm licenses list --json', { encoding: 'utf8' }));
+	const rejected = Object.entries(found).filter(([license]) => !isOpen(license));
+	for (const [license, packages] of rejected) {
+		console.error(`${license}: ${packages.map(({ name }) => name).join(', ')}`);
+	}
+	if (rejected.length) process.exit(1);
+	console.log(`Todas las licencias son abiertas: ${Object.keys(found).join(', ')}`);
+}
