@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import History from '#lib/components/History.svelte';
 	import OnSite from '#lib/components/OnSite.svelte';
+	import PhotoInput from '#lib/components/PhotoInput.svelte';
 	import ReportMap from '#lib/components/ReportMap.svelte';
 	import ShareLink from '#lib/components/ShareLink.svelte';
 	import Sign from '#lib/components/Sign.svelte';
@@ -21,6 +23,14 @@
 			sin_confirmar: `Se informó hace ${days} y nadie lo ha confirmado hace poco.`
 		}[report.state]
 	);
+	// Una foto de antes de la última reapertura muestra un arreglo que no duró.
+	const fixPhoto = $derived.by(() => {
+		if (report.state !== 'arreglado') return;
+		const reopened = data.history.findLastIndex(({ kind }) => kind === 'reabierto');
+		const photo = data.history.slice(reopened + 1).findLast(({ kind }) => kind === 'foto');
+		return photo?.kind === 'foto' ? photo : undefined;
+	});
+	let isSendingPhoto = $state(false);
 </script>
 
 <svelte:head>
@@ -55,7 +65,24 @@
 			}[report.state]}
 		</p>
 
-		{#if report.hasPhoto}
+		{#if fixPhoto}
+			<div class={['compare', report.hasPhoto && 'has-both']}>
+				{#if report.hasPhoto}
+					<figure>
+						<img class="photo" src="/fotos/{report.id}" alt="Foto del daño: {title}" />
+						<figcaption>Antes</figcaption>
+					</figure>
+				{/if}
+				<figure>
+					<img
+						class="photo"
+						src="/fotos/arreglo/{fixPhoto.photoId}"
+						alt="Foto del arreglo: {title}"
+					/>
+					<figcaption>Después</figcaption>
+				</figure>
+			</div>
+		{:else if report.hasPhoto}
 			<img class="photo" src="/fotos/{report.id}" alt="Foto del daño: {title}" />
 		{/if}
 		{#if report.description}<p class="description">{report.description}</p>{/if}
@@ -66,29 +93,9 @@
 				<dd>{STATES[report.state]}</dd>
 			</div>
 			<div>
-				<dt>{report.source ? 'Informado' : 'Reportado'}</dt>
-				<dd>{formatDate(report.createdAt)}</dd>
-			</div>
-			<div>
 				<dt>Visto por última vez</dt>
 				<dd>{formatDate(report.lastSeenAt)}</dd>
 			</div>
-			{#if report.fixedAt}<div>
-					<dt>Arreglado</dt>
-					<dd>{formatDate(report.fixedAt)}</dd>
-				</div>{/if}
-			{#if report.source}
-				<div>
-					<dt>Fuente</dt>
-					<dd><a href={report.source.url} rel="noopener">{report.source.name}</a></dd>
-				</div>
-			{/if}
-			{#if report.fixSource}
-				<div>
-					<dt>Fuente del arreglo</dt>
-					<dd><a href={report.fixSource.url} rel="noopener">{report.fixSource.name}</a></dd>
-				</div>
-			{/if}
 			<div>
 				<dt>Verificación</dt>
 				<dd><a href="/acerca#verificacion">{VERIFICATIONS[report.verification]}</a></dd>
@@ -101,6 +108,11 @@
 				</dd>
 			</div>
 		</dl>
+
+		<section class="stack">
+			<h2>Historial</h2>
+			<History events={data.history} featuredPhoto={fixPhoto?.photoId} />
+		</section>
 	</div>
 
 	<div class="detail-side">
@@ -117,7 +129,7 @@
 		</p>
 
 		{#if report.state !== 'arreglado'}
-			<form method="POST" {@attach enhance()} class="signals">
+			<form method="POST" action="?/senal" {@attach enhance()} class="signals">
 				<h2>¿Pasaste por ahí?</h2>
 				{#if !report.isApproximate}<OnSite point={report} />{/if}
 				<div class="row">
@@ -148,6 +160,41 @@
 					{:else}Tu respuesta ayuda a saber si el daño sigue ahí.{/if}
 				</p>
 			</form>
+		{/if}
+
+		{#if !fixPhoto}
+			<section class="signals">
+				<h2>Foto del arreglo</h2>
+				{#if form?.photoSent}
+					<p role="status">Recibimos tu foto. Una persona la revisará antes de publicarla.</p>
+				{:else}
+					<!-- Sin un "open" fijo: al hidratar, cerraría lo que la persona ya abrió. -->
+					<details {...form?.photoError ? { open: true } : {}}>
+						<summary>Enviar una foto</summary>
+						<form
+							class="signals"
+							method="POST"
+							action="?/foto"
+							enctype="multipart/form-data"
+							{@attach enhance(() => {
+								isSendingPhoto = true;
+								return async ({ update }) => {
+									await update({ reset: false });
+									isSendingPhoto = false;
+								};
+							})}
+						>
+							<PhotoInput label="Muestra cómo quedó" error={form?.photoError} />
+							{#if !report.isApproximate}<OnSite point={report} />{/if}
+							<div class="row">
+								<button class="btn" type="submit" disabled={isSendingPhoto}>
+									{isSendingPhoto ? 'Enviando…' : 'Enviar foto'}
+								</button>
+							</div>
+						</form>
+					</details>
+				{/if}
+			</section>
 		{/if}
 
 		<div class="share">

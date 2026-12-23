@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import OnSite from '#lib/components/OnSite.svelte';
+	import PhotoInput from '#lib/components/PhotoInput.svelte';
 	import PlacePicker from '#lib/components/PlacePicker.svelte';
 	import Sign from '#lib/components/Sign.svelte';
 	import { isInQuito } from '#lib/geo/quito.ts';
-	import { setInputFile, shrinkPhoto } from '#lib/photo.ts';
 	import { KINDS, type Kind } from '#lib/reports.ts';
 	import type { PageProps } from './$types';
 
@@ -17,8 +17,6 @@
 	let description = $state(initial()?.description ?? '');
 	let place = $state(initial()?.place ?? '');
 	let isSending = $state(false);
-	let photoUrl = $state('');
-	let photoError = $state('');
 	let nearby = $state<{ id: number; place: string; meters: number }[]>([]);
 
 	const errors = $derived((form?.errors ?? {}) as Record<string, string | undefined>);
@@ -44,28 +42,6 @@
 			controller.abort();
 		};
 	});
-
-	async function choosePhoto(event: Event & { currentTarget: HTMLInputElement }) {
-		const input = event.currentTarget;
-		const file = input.files?.[0];
-		clearPreview();
-		if (!file) return;
-		try {
-			const small = await shrinkPhoto(file);
-			setInputFile(input, small);
-			photoUrl = URL.createObjectURL(small);
-		} catch (error) {
-			console.warn('No se pudo leer la foto:', error);
-			input.value = '';
-			photoError = 'No pudimos leer esa foto. Prueba con otra.';
-		}
-	}
-
-	function clearPreview() {
-		if (photoUrl) URL.revokeObjectURL(photoUrl);
-		photoUrl = '';
-		photoError = '';
-	}
 </script>
 
 <svelte:head>
@@ -136,15 +112,7 @@
 
 	<fieldset>
 		<legend>¿Cómo se ve?</legend>
-		<label class="field">
-			Foto <span class="optional">(opcional)</span>
-			<input type="file" name="foto" accept="image/*" onchange={choosePhoto} />
-		</label>
-		<p class="help">
-			Evita caras, placas y el interior de casas. Borramos la ubicación guardada en la foto.
-		</p>
-		{#if photoUrl}<img class="preview" src={photoUrl} alt="Vista previa de tu foto" />{/if}
-		{#if photoError || errors.photo}<p class="error">{photoError || errors.photo}</p>{/if}
+		<PhotoInput isOptional error={errors.photo} />
 
 		<label class="field">
 			Descripción <span class="optional">(opcional)</span>

@@ -184,6 +184,10 @@ a:hover {
 	box-shadow: var(--press-groove);
 }
 
+.groove-fit {
+	grid-auto-columns: auto;
+}
+
 .groove a,
 .kinds a {
 	display: flex;
@@ -728,6 +732,75 @@ details .field {
 	gap: var(--space-sm);
 }
 
+.compare {
+	display: grid;
+	gap: var(--space-sm);
+}
+
+.compare.has-both {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.compare.has-both .photo {
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+}
+
+figure {
+	margin: 0;
+}
+
+figcaption {
+	margin-top: var(--space-2xs);
+	color: var(--color-muted);
+	font-size: var(--text-sm);
+}
+
+.history {
+	padding: 0;
+	list-style: none;
+}
+
+.history li {
+	position: relative;
+	display: grid;
+	gap: var(--space-3xs);
+	padding-block-end: var(--space-md);
+	padding-inline-start: var(--space-lg);
+}
+
+/* Un rombo por paso, como las señales del mapa. */
+.history li::before {
+	content: '';
+	position: absolute;
+	inset-block-start: 0.45em;
+	inset-inline-start: 3px;
+	z-index: 1;
+	width: 10px;
+	height: 10px;
+	border-radius: var(--space-3xs);
+	background: var(--sign-abierto);
+	rotate: 45deg;
+}
+
+.history li[data-kind='arreglado']::before,
+.history li[data-kind='foto']::before {
+	background: var(--sign-arreglado);
+}
+
+.history li:not(:last-child)::after {
+	content: '';
+	position: absolute;
+	inset-block: 0.9em -0.45em;
+	inset-inline-start: 7px;
+	width: 2px;
+	background: var(--color-rule-2);
+}
+
+.history strong {
+	font-weight: 500;
+}
+
 /* Panel */
 .bar {
 	display: flex;
@@ -813,6 +886,11 @@ td {
 		padding-top: var(--space-lg);
 	}
 
+	.groove-fit a {
+		padding-inline: var(--space-2xs);
+		font-size: var(--text-sm);
+	}
+
 	thead {
 		position: absolute;
 		clip-path: inset(50%);
@@ -833,6 +911,11 @@ td {
 
 /* En pantallas muy angostas queda la acción principal; el pie enlaza el resto. */
 @media (max-width: 22rem) {
+	.groove-fit {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	.top nav a:not(.btn) {
 		display: none;
 	}

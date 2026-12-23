@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { error, fail } from '@sveltejs/kit';
+import { storePhoto } from '#lib/server/photos.ts';
+import { addFixPhoto, getHistory } from '#lib/server/repairs.ts';
 import { addSignal, getPublic, getSignal } from '#lib/server/reports.ts';
 import { allow } from '#lib/server/security.ts';
 import { ensureVoter, readVoter } from '#lib/server/voter.ts';
@@ -10,11 +12,15 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 	const report = Number.isSafeInteger(id) ? await getPublic(env.DB, id) : null;
 	if (!report) error(404, 'Este reporte no existe o ya no es público.');
 	const voter = await readVoter(env.DB, cookies, id);
-	return { report, signal: voter ? await getSignal(env.DB, id, voter) : null };
+	return {
+		report,
+		history: await getHistory(env.DB, report),
+		signal: voter ? await getSignal(env.DB, id, voter) : null
+	};
 };
 
 export const actions: Actions = {
-	default: async ({ params, request, cookies, getClientAddress }) => {
+	senal: async ({ params, request, cookies, getClientAddress }) => {
 		const form = await request.formData();
 		const kind = form.get('senal');
 		if (kind !== 'sigue' && kind !== 'arreglado')
@@ -37,5 +43,24 @@ export const actions: Actions = {
 			return fail(409, { message: 'Este reporte ya no recibe respuestas.' });
 		}
 		return { saved: true };
+	},
+	foto: async ({ params, request, getClientAddress }) => {
+		const id = Number(params.id);
+		const form = await request.formData();
+		if (!(await getPublic(env.DB, id))) error(404, 'Este reporte no existe o ya no es público.');
+		if (
+			!(await allow(env.DB, 'foto', getClientAddress(), 10, 3600)) ||
+			!(await allow(env.DB, `foto-${id}`, getClientAddress(), 3, 86400))
+		) {
+			return fail(429, { photoError: 'Ya llegaron varias fotos desde tu conexión.' });
+		}
+		const photo = await storePhoto(env.PHOTOS, form.get('foto'), 'pendientes');
+		if (photo.error !== undefined) return fail(400, { photoError: photo.error });
+		if (!photo.key) return fail(400, { photoError: 'Elige una foto.' });
+		if (!(await addFixPhoto(env.DB, id, photo.key, form.get('en_lugar') === 'si'))) {
+			await env.PHOTOS.delete(photo.key);
+			return fail(409, { photoError: 'Ya hay varias fotos de este daño por revisar.' });
+		}
+		return { photoSent: true };
 	}
 };

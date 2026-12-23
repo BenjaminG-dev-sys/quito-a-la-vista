@@ -86,7 +86,7 @@
 		onpointercancel={finish}
 	></canvas>
 	{#if status === 'error'}
-		<p class="error">La foto no cargó. Publica sin foto o actualiza la página.</p>
+		<p class="error">La foto no cargó. Actualiza la página.</p>
 	{:else}
 		<div class="row">
 			<p class="help">Arrastra sobre la foto para cubrir caras y placas.</p>

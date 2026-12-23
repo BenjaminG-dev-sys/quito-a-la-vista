@@ -56,10 +56,22 @@ export interface PublicReport {
 	confirmations: number;
 	onSiteConfirmations: number;
 	verification: Verification;
-	source: { name: string; url: string } | null;
-	fixSource: { name: string; url: string } | null;
+	source: Source | null;
+	fixSource: Source | null;
 	isApproximate: boolean;
 }
+
+interface Source {
+	name: string;
+	url: string;
+}
+
+export type HistoryEvent = { at: number } & (
+	| { kind: 'reportado' | 'arreglado'; source: Source | null }
+	| { kind: 'publicado' | 'reabierto' }
+	| { kind: 'confirmado'; count: number }
+	| { kind: 'foto'; photoId: number }
+);
 
 export const isKind = (value: unknown): value is Kind =>
 	typeof value === 'string' && Object.hasOwn(KINDS, value);

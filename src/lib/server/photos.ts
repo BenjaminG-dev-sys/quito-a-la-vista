@@ -1,3 +1,5 @@
+import { error } from '@sveltejs/kit';
+
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 
 /**
@@ -74,4 +76,14 @@ export async function storePhoto(
 	const key = `${folder}/${crypto.randomUUID()}.jpg`;
 	await bucket.put(key, clean, { httpMetadata: { contentType: 'image/jpeg' } });
 	return { key };
+}
+
+/** Entrega una foto solo si ya es pública. */
+export async function publicPhotoResponse(bucket: R2Bucket, key: string | null) {
+	const photo = key?.startsWith('publicas/') ? await bucket.get(key) : null;
+	if (!photo) error(404, 'Esta foto no está disponible.');
+	return new Response(photo.body as unknown as BodyInit, {
+		// Corta, para que una foto oculta deje de verse pronto.
+		headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=300' }
+	});
 }

@@ -18,7 +18,7 @@
 		<li>Recibes un enlace privado para ver qué pasa con tu reporte.</li>
 		<li>Una persona revisa el reporte. Hasta entonces, nadie más lo ve.</li>
 		<li>El daño aparece en el mapa, con los días que lleva abierto.</li>
-		<li>Otras personas confirman si sigue ahí o si ya lo arreglaron.</li>
+		<li>Otras personas confirman si sigue ahí o envían una foto del arreglo.</li>
 	</ol>
 	<p>
 		Si nadie confirma un daño en 60 días, pasa a «Sin confirmar». Más reportes en un barrio no
@@ -75,8 +75,8 @@
 	<ul>
 		<li>No pedimos tu nombre, correo ni teléfono, y no usamos analítica ni publicidad.</li>
 		<li>
-			Borramos los datos ocultos de la foto. Al revisar, publicamos una copia con caras y placas
-			cubiertas y eliminamos la original.
+			Borramos los datos ocultos de cada foto, también las del arreglo. Al revisar, publicamos una
+			copia con caras y placas cubiertas y eliminamos la original.
 		</li>
 		<li>
 			Si marcas que estás en el lugar, tu ubicación no se envía: guardamos solo que la comprobación

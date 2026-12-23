@@ -21,7 +21,8 @@ Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y con
 - Ver los daños en un mapa o en una lista, por tipo y por estado.
 - Buscar por calle o barrio, u ordenar la lista por cercanía.
 - Reportar desde el celular, sin crear una cuenta, y seguir tu reporte con un enlace privado.
-- Confirmar si un daño sigue ahí o si ya lo arreglaron.
+- Confirmar si un daño sigue ahí o enviar una foto del arreglo.
+- Ver el historial de cada daño, con el antes y el después.
 - Ver el [panorama](https://quito.integroecuador.dev/panorama): cuántos daños hay y cuáles llevan más tiempo.
 - Compartir un reporte por WhatsApp.
 - Descargar todos los datos en CSV o GeoJSON.
@@ -95,7 +96,7 @@ Todo el código y sus dependencias son abiertos, sin Google Maps, Mapbox ni clav
 ## Privacidad
 
 - Un reporte es privado hasta que una persona lo aprueba. Toda lectura pública pasa por la vista `public_reports`.
-- Las fotos pierden sus metadatos. Quien revisa cubre caras y placas, y la original se borra al publicar.
+- Las fotos, también las del arreglo, pierden sus metadatos. Quien revisa cubre caras y placas, y la original se borra al publicar.
 - «Estoy en el lugar» y «Cerca de mí» comparan la ubicación en el dispositivo: el sitio no la recibe.
 - El enlace de seguimiento no se guarda, solo un código irreversible.
 - No hay cuentas, analítica ni publicidad. La dirección IP no se guarda.

@@ -8,7 +8,8 @@
 	const tabs = [
 		['pendientes', 'Pendientes'],
 		['publicados', 'Publicados'],
-		['cerrados', 'Cerrados']
+		['cerrados', 'Cerrados'],
+		['fotos', 'Fotos']
 	] as const;
 	const statusLabel = {
 		pendiente: 'Pendiente',
@@ -36,7 +37,8 @@
 	const empty = {
 		pendientes: 'No hay reportes por revisar.',
 		publicados: 'No hay reportes publicados.',
-		cerrados: 'No hay reportes cerrados.'
+		cerrados: 'No hay reportes cerrados.',
+		fotos: 'No hay fotos de arreglos.'
 	};
 </script>
 
@@ -49,16 +51,60 @@
 			<button class="btn" type="submit">Salir</button>
 		</form>
 	</div>
-	<nav class="groove" aria-label="Reportes">
+	<nav class="groove groove-fit" aria-label="Reportes">
 		{#each tabs as [value, label] (value)}
 			<a href="/revisar?ver={value}" aria-current={data.tab === value ? 'page' : undefined}>
-				{label}
+				{label}{value === 'fotos' && data.pendingPhotos ? ` (${data.pendingPhotos})` : ''}
 			</a>
 		{/each}
 	</nav>
 	{#if form && 'message' in form}<p class="error" role="alert">{form.message}</p>{/if}
 
-	{#if data.reports.length}
+	{#if data.photos.length}
+		<table>
+			<thead>
+				<tr>
+					<th>Daño</th><th>Llegó</th><th>Foto</th><th>
+						<span class="visually-hidden">Acciones</span>
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				{#each data.photos as photo (photo.id)}
+					<tr>
+						<td>
+							<a href="/reporte/{photo.reportId}">{KINDS[photo.kind].label}</a><br />
+							{photo.place || 'Sin referencia'}
+						</td>
+						<td>{formatDate(photo.createdAt)}</td>
+						<td>
+							{photo.publishedAt ? 'Publicada' : 'Pendiente'}
+							{#if photo.isOnSite}<br /><span class="help">enviada desde el lugar</span>{/if}
+						</td>
+						<td>
+							{#if photo.publishedAt}
+								<form method="POST" action="/revisar?ver=fotos&/quitar" {@attach enhance()}>
+									<input type="hidden" name="id" value={photo.id} />
+									<button
+										class="btn"
+										type="submit"
+										onclick={(event) => {
+											if (!confirm('¿Borrar esta foto? No se puede deshacer.'))
+												event.preventDefault();
+										}}
+									>
+										Borrar
+									</button>
+								</form>
+							{:else}
+								<a class="btn" href="/revisar/fotos/{photo.id}">Revisar</a>
+							{/if}
+						</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	{:else if data.reports.length}
 		<table>
 			<thead>
 				<tr>

@@ -21,6 +21,16 @@ import {
 import { isOnSite } from '../geo/distance.ts';
 import { matches } from '../reports.ts';
 import { isInQuito } from '../geo/quito.ts';
+import {
+	addFixPhoto,
+	countPendingFixPhotos,
+	deleteFixPhoto,
+	getFixPhoto,
+	getHistory,
+	listFixPhotos,
+	publicFixPhotoKey,
+	publishFixPhoto
+} from './repairs.ts';
 import { allow, createSession, isValidSession } from './security.ts';
 
 let platform: Awaited<ReturnType<typeof getPlatformProxy<Cloudflare.Env>>>;
@@ -37,7 +47,11 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(() =>
-	db.batch(['signals', 'reports', 'attempts'].map((name) => db.prepare(`delete from ${name}`)))
+	db.batch(
+		['signals', 'fix_photos', 'reopenings', 'reports', 'attempts'].map((name) =>
+			db.prepare(`delete from ${name}`)
+		)
+	)
 );
 afterAll(() => platform.dispose());
 
@@ -181,6 +195,112 @@ describe('seguimiento', () => {
 		expect(await getTracking(db, String(row!.tracking_hash))).toBeNull();
 		const output = toCsv(await listPublic(db)) + JSON.stringify(await listPublic(db));
 		expect(output).not.toContain(String(row!.tracking_hash));
+	});
+});
+
+describe('historial y foto del arreglo', () => {
+	const kinds = async (id: number) =>
+		(await getHistory(db, (await getPublic(db, id))!)).map(({ kind }) => kind);
+	const send = async (id: number, key = 'pendientes/f.jpg') => {
+		expect(await addFixPhoto(db, id, key, true)).toBe(true);
+		return (await listFixPhotos(db))[0].id;
+	};
+	/** Lleva todo lo ocurrido hasta ahora al pasado, para probar el orden sin esperar. */
+	const age = (seconds: number) =>
+		db.batch([
+			db.prepare(
+				`update reports set created_at = created_at - ${seconds}, published_at = published_at - ${seconds},
+				 last_seen_at = last_seen_at - ${seconds}, fixed_at = fixed_at - ${seconds}`
+			),
+			db.prepare(`update fix_photos set created_at = created_at - ${seconds}`),
+			db.prepare(
+				`update reopenings set fixed_at = fixed_at - ${seconds}, reopened_at = reopened_at - ${seconds}`
+			)
+		]);
+
+	test('una foto pendiente no es pública y no cambia el daño', async () => {
+		const id = await published();
+		const photo = await send(id);
+		expect(await publicFixPhotoKey(db, photo)).toBeNull();
+		expect(await kinds(id)).toEqual(['reportado', 'publicado']);
+		expect((await getPublic(db, id))?.state).toBe('abierto');
+		expect(await countPendingFixPhotos(db)).toBe(1);
+	});
+
+	test('solo se aceptan fotos de daños públicos, y hasta cinco por revisar', async () => {
+		const { id: pending } = await createReport(db, report, null);
+		expect(await addFixPhoto(db, pending, 'pendientes/f.jpg', false)).toBe(false);
+		const id = await published();
+		for (let i = 0; i < 5; i++) await send(id, `pendientes/${i}.jpg`);
+		expect(await addFixPhoto(db, id, 'pendientes/6.jpg', false)).toBe(false);
+	});
+
+	test('publicarla marca el arreglo con la fecha en que llegó', async () => {
+		const id = await published();
+		const photo = await send(id);
+		await age(3 * 86400);
+		expect(await getFixPhoto(db, photo)).toMatchObject({ marksFixed: 1, seenLater: 0 });
+		expect(await publishFixPhoto(db, photo, 'publicas/f.jpg')).toBe(true);
+		expect(await publishFixPhoto(db, photo, 'publicas/otra.jpg')).toBe(false);
+		expect(await publicFixPhotoKey(db, photo)).toBe('publicas/f.jpg');
+		const { createdAt } = (await getFixPhoto(db, photo))!;
+		expect(await getPublic(db, id)).toMatchObject({ state: 'arreglado', fixedAt: createdAt });
+		expect(await kinds(id)).toEqual(['reportado', 'publicado', 'arreglado', 'foto']);
+
+		await transition(db, id, 'reabrir');
+		expect(await publicFixPhotoKey(db, photo), 'sigue en el historial').toBe('publicas/f.jpg');
+		expect(await deleteFixPhoto(db, photo)).toBe('publicas/f.jpg');
+		expect(await publicFixPhotoKey(db, photo)).toBeNull();
+	});
+
+	test('reabrir conserva el arreglo anterior, y una foto vieja no cierra el daño', async () => {
+		const id = await published();
+		await transition(db, id, 'arreglar');
+		await age(100);
+		const old = await send(id);
+		await age(100);
+		await transition(db, id, 'reabrir');
+		await age(100);
+		expect(await kinds(id)).toEqual(['reportado', 'publicado', 'arreglado', 'reabierto']);
+
+		expect(await getFixPhoto(db, old)).toMatchObject({ marksFixed: 0, seenLater: 1 });
+		await publishFixPhoto(db, old, 'publicas/vieja.jpg');
+		expect((await getPublic(db, id))?.state).toBe('abierto');
+
+		await transition(db, id, 'arreglar');
+		expect(await kinds(id)).toEqual([
+			'reportado',
+			'publicado',
+			'arreglado',
+			'foto',
+			'reabierto',
+			'arreglado'
+		]);
+	});
+
+	test('ocultar el reporte también oculta la foto y no deja publicar otra', async () => {
+		const id = await published();
+		const photo = await send(id);
+		await publishFixPhoto(db, photo, 'publicas/f.jpg');
+		const second = await send(id);
+		await transition(db, id, 'reabrir');
+		await transition(db, id, 'ocultar');
+		expect(await publicFixPhotoKey(db, photo)).toBeNull();
+		expect(await publishFixPhoto(db, second, 'publicas/g.jpg')).toBe(false);
+	});
+
+	test('las confirmaciones salen juntas y la prensa cita su nota', async () => {
+		const id = await published();
+		await addSignal(db, id, 'a', 'sigue');
+		await addSignal(db, id, 'b', 'sigue');
+		await db
+			.prepare(`update reports set source_name = 'Medio', source_url = 'https://a.ec' where id = ?`)
+			.bind(id)
+			.run();
+		expect(await getHistory(db, (await getPublic(db, id))!)).toMatchObject([
+			{ kind: 'reportado', source: { name: 'Medio' } },
+			{ kind: 'confirmado', count: 2 }
+		]);
 	});
 });
 

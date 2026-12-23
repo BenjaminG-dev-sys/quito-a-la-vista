@@ -328,11 +328,21 @@ export const isTransition = (value: unknown): value is Transition =>
 
 export async function transition(db: D1Database, id: number, action: Transition) {
 	const { from, set } = TRANSITIONS[action];
-	const { meta } = await db
-		.prepare(`update reports set ${set} where id = ? and status = ?`)
-		.bind(id, from)
-		.run();
-	return meta.changes === 1;
+	const change = db.prepare(`update reports set ${set} where id = ? and status = ?`).bind(id, from);
+	if (action !== 'reabrir') return (await change.run()).meta.changes === 1;
+
+	// El arreglo que no duró queda en el historial.
+	const [, result] = await db.batch([
+		db
+			.prepare(
+				`insert into reopenings (report_id, fixed_at, fix_source_name, fix_source_url)
+				 select id, fixed_at, fix_source_name, fix_source_url from reports
+				 where id = ? and status = 'arreglado'`
+			)
+			.bind(id),
+		change
+	]);
+	return result.meta.changes === 1;
 }
 
 const count = <T extends string>(keys: T[], values: T[]) =>

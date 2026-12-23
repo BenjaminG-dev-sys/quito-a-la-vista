@@ -111,7 +111,7 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 		});
 	expect(center[0], 'la placa roja debe quedar cubierta').toBeLessThan(80);
 
-	await page.getByLabel('Estoy en el lugar ahora').check();
+	await page.getByLabel('Estoy en el lugar ahora').first().check();
 	await expect(page.getByText('Comprobado.')).toBeVisible();
 	await page.getByRole('button', { name: 'Yo también lo vi' }).click();
 	await expect(page.getByText('Dijiste que sigue ahí.')).toBeVisible();
@@ -133,10 +133,39 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await page.getByRole('button', { name: 'Ya lo arreglaron' }).click();
 	await expect(page.getByText('Una persona lo comprobará.')).toBeVisible();
 
+	await page.getByText('Enviar una foto').click();
+	await page.getByRole('button', { name: 'Enviar foto' }).click();
+	await expect(page.getByText('Elige una foto.')).toBeVisible();
+	await page.getByLabel('Muestra cómo quedó').setInputFiles(await makePhoto(page));
+	await expect(page.getByAltText('Vista previa de tu foto')).toBeVisible();
+	await page.getByRole('button', { name: 'Enviar foto' }).click();
+	await expect(page.getByText('Recibimos tu foto.')).toBeVisible();
+	for (const path of ['/fotos/arreglo/1', '/revisar/fotos/1/imagen']) {
+		const response = await page.request.get(path, { maxRedirects: 0 });
+		expect([303, 404], path).toContain(response.status());
+	}
+
 	await reviewer.goto('/revisar?ver=publicados');
 	await expect(reviewer.getByText('1 persona dice que ya se arregló')).toBeVisible();
-	await reviewer.getByRole('button', { name: 'Marcar arreglado' }).click();
-	await expect(reviewer.getByText('No hay reportes publicados.')).toBeVisible();
+	await reviewer.getByRole('link', { name: 'Fotos (1)' }).click();
+	await reviewer.getByRole('link', { name: 'Revisar' }).click();
+	await reviewer.getByLabel('No se ven caras ni placas').check();
+	await reviewer.getByRole('button', { name: 'Publicar y marcar arreglado' }).click();
+	await expect(reviewer.getByText('Publicada', { exact: true })).toBeVisible();
+
+	await page.goto('/reporte/1');
+	for (const name of ['Foto del daño', 'Foto del arreglo']) {
+		const image = page.getByAltText(name, { exact: false });
+		await expect(image).toBeVisible();
+		expect(await image.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+	}
+	await expect(page.locator('.history li')).toHaveText([
+		/Una persona lo reportó/,
+		/Se publicó en el mapa/,
+		/2 personas confirmaron que seguía ahí/,
+		/Se registró el arreglo/,
+		/Llegó una foto del arreglo/
+	]);
 	await page.goto('/?estado=arreglados');
 	await expect(page.getByRole('link', { name: /Calle de la prueba/ })).toBeVisible();
 });
