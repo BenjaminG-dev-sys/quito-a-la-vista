@@ -19,8 +19,10 @@ Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y con
 ## Qué puedes hacer
 
 - Ver los daños en un mapa o en una lista, por tipo y por estado.
-- Reportar desde el celular, sin crear una cuenta.
+- Buscar por calle o barrio, u ordenar la lista por cercanía.
+- Reportar desde el celular, sin crear una cuenta, y seguir tu reporte con un enlace privado.
 - Confirmar si un daño sigue ahí o si ya lo arreglaron.
+- Ver el [panorama](https://quito.integroecuador.dev/panorama): cuántos daños hay y cuáles llevan más tiempo.
 - Compartir un reporte por WhatsApp.
 - Descargar todos los datos en CSV o GeoJSON.
 
@@ -31,13 +33,21 @@ Responde al [Problema 8](https://soluciones.redplanettribe.org/problemas/8) de l
 
 ## En el celular
 
-|                                          Mapa                                           |                                            Reportar                                            |                                                Ficha                                                |
-| :-------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------: |
-| <img src="docs/celular-mapa.png" alt="Mapa y lista de daños en un celular" width="250"> | <img src="docs/celular-reportar.png" alt="Formulario para elegir el tipo de daño" width="250"> | <img src="docs/celular-ficha.png" alt="Ficha de un daño con su estado, fecha y fuente" width="250"> |
+|                                          Mapa                                           |                                            Reportar                                            |                                                   Ficha                                                   |                                          Panorama                                           |
+| :-------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: |
+| <img src="docs/celular-mapa.png" alt="Mapa y lista de daños en un celular" width="200"> | <img src="docs/celular-reportar.png" alt="Formulario para elegir el tipo de daño" width="200"> | <img src="docs/celular-ficha.png" alt="Ficha de un daño arreglado, con sus fechas y fuentes" width="200"> | <img src="docs/celular-panorama.png" alt="Cantidad de daños por tipo y estado" width="200"> |
 
 ## De dónde salen los datos
 
 El mapa empezó con daños informados por la prensa. Cada uno muestra el medio, el enlace y la fecha; su ubicación puede ser aproximada. Los demás los envían las personas y se revisan antes de publicarse.
+
+Cada daño muestra cómo se verificó:
+
+| Etiqueta                | Qué significa                                      |
+| ----------------------- | -------------------------------------------------- |
+| Confirmado por vecinos  | Dos o más personas dijeron que sigue ahí           |
+| Informado por la prensa | Tiene el enlace a una nota                         |
+| Revisado                | Una persona lo aprobó y nadie más lo ha confirmado |
 
 Un daño que nadie confirma en 60 días pasa a «Sin confirmar». Más reportes en un barrio no significan que tenga más daños.
 
@@ -56,10 +66,11 @@ pnpm dev
 
 Abre <http://localhost:6767>. El panel de revisión está en `/revisar`.
 
-Para cargar en tu copia los mismos reportes de prensa:
+Para cargar en tu copia los mismos reportes de prensa y sus arreglos:
 
 ```bash
 pnpm wrangler d1 execute DB --local --file db/reportes-prensa.sql
+pnpm wrangler d1 execute DB --local --file db/novedades-prensa.sql
 ```
 
 | Comando                       | Qué hace                                     |
@@ -85,6 +96,8 @@ Todo el código y sus dependencias son abiertos, sin Google Maps, Mapbox ni clav
 
 - Un reporte es privado hasta que una persona lo aprueba. Toda lectura pública pasa por la vista `public_reports`.
 - Las fotos pierden sus metadatos. Quien revisa cubre caras y placas, y la original se borra al publicar.
+- «Estoy en el lugar» y «Cerca de mí» comparan la ubicación en el dispositivo: el sitio no la recibe.
+- El enlace de seguimiento no se guarda, solo un código irreversible.
 - No hay cuentas, analítica ni publicidad. La dirección IP no se guarda.
 
 El detalle está en [quito.integroecuador.dev/acerca](https://quito.integroecuador.dev/acerca#privacidad).

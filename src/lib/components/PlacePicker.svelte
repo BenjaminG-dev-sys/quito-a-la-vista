@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Map as MapLibreMap } from 'maplibre-gl';
+	import { getFix } from '#lib/geo/distance.ts';
 	import { CENTER, isInQuito } from '#lib/geo/quito.ts';
 
 	let {
@@ -44,27 +45,19 @@
 		};
 	}
 
-	function locate() {
-		if (!navigator.geolocation) {
-			message = 'Tu navegador no comparte la ubicación. Mueve el mapa.';
-			return;
-		}
+	async function locate() {
 		isLocating = true;
 		message = 'Buscando tu ubicación…';
-		navigator.geolocation.getCurrentPosition(
-			({ coords }) => {
-				isLocating = false;
-				lat = coords.latitude.toFixed(5);
-				lng = coords.longitude.toFixed(5);
-				map?.jumpTo({ center: [coords.longitude, coords.latitude], zoom: 17 }, { located: true });
-				message = `Ubicación encontrada, con un margen de ${Math.round(coords.accuracy)} metros. Ajusta el mapa si hace falta.`;
-			},
-			() => {
-				isLocating = false;
-				message = 'No pudimos obtener tu ubicación. Mueve el mapa hasta el daño.';
-			},
-			{ enableHighAccuracy: true, timeout: 12_000 }
-		);
+		try {
+			const fix = await getFix();
+			lat = fix.lat.toFixed(5);
+			lng = fix.lng.toFixed(5);
+			map?.jumpTo({ center: [fix.lng, fix.lat], zoom: 17 }, { located: true });
+			message = `Ubicación encontrada, con un margen de ${Math.round(fix.accuracy)} metros. Ajusta el mapa si hace falta.`;
+		} catch {
+			message = 'No pudimos obtener tu ubicación. Mueve el mapa hasta el daño.';
+		}
+		isLocating = false;
 	}
 
 	function useCenter() {

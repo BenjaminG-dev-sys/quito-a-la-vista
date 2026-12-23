@@ -42,8 +42,27 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await page.getByLabel('Foto').setInputFiles(await makePhoto(page));
 	await expect(page.getByAltText('Vista previa de tu foto')).toBeVisible();
 	await page.getByLabel('Descripción').fill('Hueco profundo');
+	await page.context().grantPermissions(['geolocation']);
+	// A unos 100 metros del punto.
+	await page.context().setGeolocation({ latitude: -0.2209, longitude: -78.5123, accuracy: 10 });
+	await page.getByLabel('Estoy en el lugar ahora').check();
+	await expect(page.getByText('Comprobado.')).toBeVisible();
+	// Si el punto cambia a otro sitio, la comprobación deja de valer.
+	await page.getByLabel('Latitud').fill('-0.21000');
+	await expect(page.getByText('Tu ubicación no coincide')).toBeVisible();
+	await page.getByLabel('Latitud').fill('-0.22010');
+	await expect(page.getByText('Comprobado.')).toBeVisible();
+	const fields = await page
+		.locator('form')
+		.evaluate((form: HTMLFormElement) =>
+			[...new FormData(form)].map(([name, value]) => `${name}=${value}`)
+		);
+	expect(fields).toContain('en_lugar=si');
+	expect(fields.join(), 'la ubicación de la persona no se envía').not.toContain('0.2209');
 	await page.getByRole('button', { name: 'Enviar reporte' }).click();
-	await expect(page.getByRole('heading', { name: 'Recibimos tu reporte' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Tu reporte está en revisión' })).toBeVisible();
+	const tracking = page.url();
+	expect(tracking).toMatch(/\/seguimiento\/[0-9a-f-]{36}$/);
 
 	// Nadie más lo ve todavía.
 	for (const path of ['/reporte/1', '/fotos/1']) {
@@ -55,6 +74,7 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 
 	const reviewer = await (await browser.newContext()).newPage();
 	await login(reviewer);
+	await expect(reviewer.getByText('tiene foto, enviado desde el lugar')).toBeVisible();
 	await reviewer.getByRole('link', { name: 'Revisar' }).click();
 	const canvas = reviewer.getByLabel('Foto del reporte.', { exact: false });
 	await expect(reviewer.getByRole('button', { name: 'Publicar' })).toBeEnabled();
@@ -73,6 +93,8 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await expect(reviewer.getByText('No hay reportes por revisar.')).toBeVisible();
 	expect((await reviewer.request.get('/revisar/1/foto')).status()).toBe(404);
 
+	await page.goto(tracking);
+	await expect(page.getByRole('heading', { name: 'Tu reporte está publicado' })).toBeVisible();
 	await page.goto('/');
 	await page.getByRole('link', { name: /Calle de la prueba/ }).click();
 	await expect(page.getByRole('heading', { name: 'Bache o hueco' })).toBeVisible();
@@ -89,8 +111,25 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 		});
 	expect(center[0], 'la placa roja debe quedar cubierta').toBeLessThan(80);
 
+	await page.getByLabel('Estoy en el lugar ahora').check();
+	await expect(page.getByText('Comprobado.')).toBeVisible();
 	await page.getByRole('button', { name: 'Yo también lo vi' }).click();
 	await expect(page.getByText('Dijiste que sigue ahí.')).toBeVisible();
+	await expect(page.getByText('1 desde el lugar')).toBeVisible();
+
+	// Desde la misma conexión entran tres personas; la cuarta ya no.
+	for (const accepted of [true, true, false]) {
+		const context = await browser.newContext();
+		const neighbor = await context.newPage();
+		await neighbor.goto('/reporte/1');
+		await neighbor.getByRole('button', { name: 'Yo también lo vi' }).click();
+		await expect(
+			neighbor.getByText(accepted ? 'Dijiste que sigue ahí.' : 'Ya hay varias respuestas')
+		).toBeVisible();
+		await context.close();
+	}
+	await page.reload();
+	await expect(page.getByText('Confirmado por vecinos')).toBeVisible();
 	await page.getByRole('button', { name: 'Ya lo arreglaron' }).click();
 	await expect(page.getByText('Una persona lo comprobará.')).toBeVisible();
 
@@ -115,8 +154,73 @@ test('se puede reportar sin JavaScript', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();
 	await fillReport(page, 'Sin JavaScript');
+	await expect(page.getByLabel('Estoy en el lugar ahora')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Enviar reporte' }).click();
-	await expect(page.getByRole('heading', { name: 'Recibimos tu reporte' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Tu reporte está en revisión' })).toBeVisible();
+
+	await page.goto('/?estado=todos');
+	await page.getByLabel('Calle, barrio o daño').fill('PRUÉBA');
+	await page.getByRole('button', { name: 'Buscar' }).click();
+	await expect(page).toHaveURL(/estado=todos&buscar=/);
+	await expect(page.getByText('1 reporte con «PRUÉBA»')).toBeVisible();
+});
+
+test('rechazar con motivo y avisar a quien reportó', async ({ page, browser }) => {
+	await fillReport(page, 'Reporte repetido');
+	await page.getByLabel('Estoy en el lugar ahora').check();
+	await expect(page.getByText('No pudimos obtener tu ubicación.')).toBeVisible();
+	await page.getByRole('button', { name: 'Enviar reporte' }).click();
+	await expect(page.getByRole('heading', { name: 'Tu reporte está en revisión' })).toBeVisible();
+
+	const reviewer = await (await browser.newContext()).newPage();
+	reviewer.on('dialog', (dialog) => dialog.accept());
+	await login(reviewer);
+	await reviewer
+		.getByRole('row', { name: /Reporte repetido/ })
+		.getByRole('link', { name: 'Revisar' })
+		.click();
+	await reviewer.getByRole('button', { name: 'Rechazar' }).click();
+	await expect(reviewer.getByRole('alert')).toContainText('Elige el motivo');
+	await reviewer.getByLabel('Motivo').selectOption('repetido');
+	await reviewer.getByRole('button', { name: 'Rechazar' }).click();
+	await expect(reviewer).toHaveURL('/revisar');
+
+	await page.reload();
+	await expect(page.getByRole('heading', { name: 'No publicamos tu reporte' })).toBeVisible();
+	await expect(page.getByText('Ese daño ya estaba en el mapa.')).toBeVisible();
+	await expect(page.getByText('Reporte repetido')).toHaveCount(0);
+});
+
+test('el enlace de seguimiento es privado y uno falso no existe', async ({ request }) => {
+	const response = await request.get(`/seguimiento/${crypto.randomUUID()}`);
+	expect(response.status()).toBe(404);
+	expect(response.headers()).toMatchObject({
+		'referrer-policy': 'no-referrer',
+		'cache-control': 'no-store',
+		'x-robots-tag': 'noindex'
+	});
+});
+
+test('ordena por distancia sin enviar la ubicación', async ({ page }) => {
+	const urls: string[] = [];
+	page.on('request', (request) => urls.push(request.url()));
+	await page.goto('/?estado=todos');
+	await page.getByRole('button', { name: 'Cerca de mí' }).click();
+	await expect(page.getByText('No pudimos obtener tu ubicación.')).toBeVisible();
+
+	await page.context().grantPermissions(['geolocation']);
+	await page.context().setGeolocation({ latitude: -0.2291, longitude: -78.5123 });
+	await page.getByRole('button', { name: 'Cerca de mí' }).click();
+	await expect(page.getByText('A 1,0 km, en línea recta')).toBeVisible();
+	expect(urls.some((url) => url.includes('/api/reportes'))).toBe(true);
+	expect(urls.filter((url) => url.includes('0.2291'))).toEqual([]);
+});
+
+test('el panorama enlaza cada tipo con el mapa', async ({ page }) => {
+	await page.goto('/panorama');
+	await expect(page.getByText('Todavía no hay suficientes datos.')).toBeVisible();
+	await page.getByRole('main').getByRole('link', { name: 'Baches' }).click();
+	await expect(page).toHaveURL('/?tipo=bache&estado=todos');
 });
 
 test('el panel está cerrado sin contraseña', async ({ request }) => {
@@ -145,7 +249,15 @@ test('el mapa carga con la política de seguridad activa', async ({ page }) => {
 
 test('ninguna pantalla se desborda en un celular pequeño', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
-	for (const path of ['/', '/reportar', '/acerca', '/revisar/entrar', '/no-existe']) {
+	for (const path of [
+		'/',
+		'/reportar',
+		'/acerca',
+		'/panorama',
+		'/reporte/1',
+		'/revisar/entrar',
+		'/no-existe'
+	]) {
 		await page.goto(path);
 		const overflow = await page.evaluate(() => {
 			const width = document.documentElement.clientWidth;

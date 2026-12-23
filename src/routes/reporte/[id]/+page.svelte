@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import OnSite from '#lib/components/OnSite.svelte';
 	import ReportMap from '#lib/components/ReportMap.svelte';
+	import ShareLink from '#lib/components/ShareLink.svelte';
 	import Sign from '#lib/components/Sign.svelte';
-	import { daysOpen, formatDate, formatDays, KINDS, STATES } from '#lib/reports.ts';
+	import { daysOpen, formatDate, formatDays, KINDS, STATES, VERIFICATIONS } from '#lib/reports.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -19,19 +21,6 @@
 			sin_confirmar: `Se informó hace ${days} y nadie lo ha confirmado hace poco.`
 		}[report.state]
 	);
-	const whatsapp = $derived(
-		`https://wa.me/?text=${encodeURIComponent(`${title}. ${summary} ${url}`)}`
-	);
-	let copied = $state('');
-
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(url);
-			copied = 'Enlace copiado.';
-		} catch {
-			copied = `Copia este enlace: ${url}`;
-		}
-	}
 </script>
 
 <svelte:head>
@@ -94,9 +83,22 @@
 					<dd><a href={report.source.url} rel="noopener">{report.source.name}</a></dd>
 				</div>
 			{/if}
+			{#if report.fixSource}
+				<div>
+					<dt>Fuente del arreglo</dt>
+					<dd><a href={report.fixSource.url} rel="noopener">{report.fixSource.name}</a></dd>
+				</div>
+			{/if}
+			<div>
+				<dt>Verificación</dt>
+				<dd><a href="/acerca#verificacion">{VERIFICATIONS[report.verification]}</a></dd>
+			</div>
 			<div>
 				<dt>Confirmaciones</dt>
-				<dd class="fig">{report.confirmations}</dd>
+				<dd>
+					{report.confirmations}{#if report.onSiteConfirmations}, {report.onSiteConfirmations} desde el
+						lugar{/if}
+				</dd>
 			</div>
 		</dl>
 	</div>
@@ -117,6 +119,7 @@
 		{#if report.state !== 'arreglado'}
 			<form method="POST" {@attach enhance()} class="signals">
 				<h2>¿Pasaste por ahí?</h2>
+				{#if !report.isApproximate}<OnSite point={report} />{/if}
 				<div class="row">
 					<button
 						class="btn btn-ink"
@@ -149,11 +152,7 @@
 
 		<div class="share">
 			<h2>Compartir</h2>
-			<div class="row">
-				<a class="btn" href={whatsapp} target="_blank" rel="noopener">WhatsApp</a>
-				<button class="btn" type="button" onclick={copy}>Copiar enlace</button>
-			</div>
-			<p class="help" role="status">{copied}</p>
+			<ShareLink {url} text="{title}. {summary}" />
 		</div>
 	</div>
 </article>

@@ -18,7 +18,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	response.headers.set('x-content-type-options', 'nosniff');
 	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 	response.headers.set('permissions-policy', 'geolocation=(self), camera=(), microphone=()');
-	if (isAdminPath) {
+	const isTracking = event.url.pathname.startsWith('/seguimiento/');
+	// El enlace es la llave: no debe llegar a otros sitios ni a los buscadores.
+	if (isTracking) response.headers.set('referrer-policy', 'no-referrer');
+	if (isAdminPath || isTracking) {
 		response.headers.set('cache-control', 'no-store');
 		response.headers.set('x-robots-tag', 'noindex');
 	}

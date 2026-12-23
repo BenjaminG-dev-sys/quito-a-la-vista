@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import ReportMap from '#lib/components/ReportMap.svelte';
 	import ReportRow from '#lib/components/ReportRow.svelte';
-	import { KINDS, type Kind } from '#lib/reports.ts';
+	import { getFix, metersBetween, type Point } from '#lib/geo/distance.ts';
+	import { KINDS, type Kind, type PublicReport } from '#lib/reports.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -13,11 +15,82 @@
 		['todos', 'Todos']
 	] as const;
 
-	function link(changes: { tipo?: Kind | null; estado?: string; pagina?: number }) {
-		const next = { tipo: data.kind, estado: data.state as string, pagina: 1, ...changes };
+	const NEAREST = 25;
+	let position = $state.raw<Point | null>(null);
+	let nearest = $state.raw<{ report: PublicReport; meters: number }[] | null>(null);
+	let isLocating = $state(false);
+	// Sin JavaScript el botón no haría nada, así que no aparece.
+	let isMounted = $state(false);
+	onMount(() => {
+		isMounted = true;
+	});
+	let nearMessage = $state('');
+
+	async function toggleNear() {
+		nearMessage = '';
+		if (position) {
+			position = null;
+			return;
+		}
+		isLocating = true;
+		try {
+			position = await getFix();
+		} catch {
+			nearMessage = 'No pudimos obtener tu ubicación. Revisa el permiso o busca por barrio.';
+		}
+		isLocating = false;
+	}
+
+	// La lista se ordena aquí: el servidor no recibe la ubicación.
+	$effect(() => {
+		const from = position;
+		const query = {
+			tipo: data.kind ?? '',
+			estado: data.state,
+			buscar: data.search
+		};
+		nearest = null;
+		if (!from) return;
+		const controller = new AbortController();
+		(async () => {
+			const response = await fetch(`/api/reportes?${new URLSearchParams(query)}`, {
+				signal: controller.signal
+			});
+			if (!response.ok) throw new Error(`Respuesta ${response.status}`);
+			const reports: PublicReport[] = await response.json();
+			nearest = reports
+				.map((report) => ({ report, meters: metersBetween(from, report) }))
+				.sort((a, b) => a.meters - b.meters)
+				.slice(0, NEAREST);
+		})().catch((error) => {
+			if (controller.signal.aborted) return;
+			console.error('No se pudo ordenar por distancia:', error);
+			position = null;
+			nearMessage = 'No pudimos ordenar la lista. Intenta de nuevo.';
+		});
+		return () => controller.abort();
+	});
+
+	const rows = $derived(nearest ?? data.reports.map((report) => ({ report, meters: undefined })));
+
+	interface Changes {
+		tipo?: Kind | null;
+		estado?: string;
+		pagina?: number;
+		buscar?: string;
+	}
+	function link(changes: Changes) {
+		const next = {
+			tipo: data.kind,
+			estado: data.state as string,
+			buscar: data.search,
+			pagina: 1,
+			...changes
+		};
 		const query = [
 			next.tipo && `tipo=${next.tipo}`,
 			next.estado !== 'abiertos' && `estado=${next.estado}`,
+			next.buscar && `buscar=${encodeURIComponent(next.buscar)}`,
 			next.pagina > 1 && `pagina=${next.pagina}`
 		].filter(Boolean);
 		return query.length ? `/?${query.join('&')}` : '/';
@@ -43,6 +116,18 @@
 
 	<div class="panel">
 		<h1>Daños en las calles de Quito</h1>
+
+		<form class="search" action="/" role="search" data-sveltekit-reset="false">
+			{#if data.kind}<input type="hidden" name="tipo" value={data.kind} />{/if}
+			{#if data.state !== 'abiertos'}
+				<input type="hidden" name="estado" value={data.state} />
+			{/if}
+			<label class="field">
+				Calle, barrio o daño
+				<input type="search" name="buscar" maxlength="80" value={data.search} />
+			</label>
+			<button class="btn" type="submit">Buscar</button>
+		</form>
 
 		<nav class="groove" aria-label="Estado">
 			{#each states as [value, label] (value)}
@@ -76,15 +161,36 @@
 		</nav>
 
 		{#if data.reports.length}
-			<p class="help" role="status">
-				{data.total === 1 ? '1 reporte' : `${data.total} reportes`}
-			</p>
+			<div class="bar">
+				<p class="help" role="status">
+					{#if isLocating}Buscando tu ubicación…
+					{:else if nearMessage}{nearMessage}
+					{:else}{data.total === 1 ? '1 reporte' : `${data.total} reportes`}{data.search
+							? ` con «${data.search}»`
+							: ''}{nearest
+							? nearest.length < data.total
+								? `. Ves los ${NEAREST} más cercanos`
+								: ', del más cercano al más lejano'
+							: ''}{/if}
+				</p>
+				{#if isMounted}
+					<button
+						class="btn"
+						type="button"
+						aria-pressed={position !== null}
+						disabled={isLocating}
+						onclick={toggleNear}
+					>
+						Cerca de mí
+					</button>
+				{/if}
+			</div>
 			<ul class="reports">
-				{#each data.reports as report (report.id)}
-					<li><ReportRow {report} /></li>
+				{#each rows as { report, meters } (report.id)}
+					<li><ReportRow {report} {meters} /></li>
 				{/each}
 			</ul>
-			{#if data.pages > 1}
+			{#if data.pages > 1 && !nearest}
 				<nav class="row" aria-label="Páginas">
 					{#if data.page > 1}<a class="btn" href={link({ pagina: data.page - 1 })}>
 							Anteriores
@@ -98,10 +204,13 @@
 		{:else}
 			<div class="empty">
 				<p>
-					{data.state === 'arreglados'
-						? 'Todavía no hay daños arreglados con este filtro.'
-						: 'Todavía no hay daños publicados con este filtro.'}
+					{data.search
+						? `No encontramos daños con «${data.search}» en este filtro.`
+						: data.state === 'arreglados'
+							? 'Todavía no hay daños arreglados con este filtro.'
+							: 'Todavía no hay daños publicados con este filtro.'}
 				</p>
+				{#if data.search}<a class="btn" href={link({ buscar: '' })}>Quitar la búsqueda</a>{/if}
 				<a class="btn" href="/reportar">Reportar un daño</a>
 			</div>
 		{/if}

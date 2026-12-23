@@ -15,7 +15,8 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 
 export const actions: Actions = {
 	default: async ({ params, request, cookies, getClientAddress }) => {
-		const kind = (await request.formData()).get('senal');
+		const form = await request.formData();
+		const kind = form.get('senal');
 		if (kind !== 'sigue' && kind !== 'arreglado')
 			return fail(400, { message: 'Elige una opción.' });
 		if (!(await allow(env.DB, 'senal', getClientAddress(), 60, 3600))) {
@@ -24,7 +25,15 @@ export const actions: Actions = {
 			});
 		}
 		const id = Number(params.id);
-		if (!(await addSignal(env.DB, id, await ensureVoter(env.DB, cookies, id), kind))) {
+		const voter = await ensureVoter(env.DB, cookies, id);
+		// Cambiar la respuesta propia no suma. Borrar las cookies para sumar otra tiene un límite.
+		if (
+			!(await getSignal(env.DB, id, voter)) &&
+			!(await allow(env.DB, `senal-${id}`, getClientAddress(), 3, 86400))
+		) {
+			return fail(429, { message: 'Ya hay varias respuestas desde tu conexión para este daño.' });
+		}
+		if (!(await addSignal(env.DB, id, voter, kind, form.get('en_lugar') === 'si'))) {
 			return fail(409, { message: 'Este reporte ya no recibe respuestas.' });
 		}
 		return { saved: true };

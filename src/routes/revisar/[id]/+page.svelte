@@ -3,7 +3,7 @@
 	import PhotoCover from '#lib/components/PhotoCover.svelte';
 	import ReportMap from '#lib/components/ReportMap.svelte';
 	import { setInputFile } from '#lib/photo.ts';
-	import { formatDate, KINDS } from '#lib/reports.ts';
+	import { formatDate, KINDS, REJECT_REASONS } from '#lib/reports.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -32,7 +32,9 @@
 		<div>
 			<a href="/revisar">Volver a pendientes</a>
 			<h1>Revisar reporte</h1>
-			<p class="help">Llegó el {formatDate(report.created_at)}.</p>
+			<p class="help">
+				Llegó el {formatDate(report.created_at)}{report.on_site ? ', enviado desde el lugar' : ''}.
+			</p>
 		</div>
 		{#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
 
@@ -90,19 +92,34 @@
 			>
 				Publicar
 			</button>
-			<button
-				class="btn"
-				type="submit"
-				formaction="?/rechazar"
-				formnovalidate
-				onclick={(event) => {
-					if (!confirm('¿Rechazar este reporte? Se borrarán su texto y su foto.'))
-						event.preventDefault();
-				}}
-			>
-				Rechazar
-			</button>
 		</div>
+
+		<fieldset>
+			<legend>¿No se puede publicar?</legend>
+			<label class="field">
+				Motivo, lo verá quien reportó
+				<select name="motivo">
+					<option value="">Elige uno</option>
+					{#each Object.entries(REJECT_REASONS) as [value, { label }] (value)}
+						<option {value}>{label}</option>
+					{/each}
+				</select>
+			</label>
+			<div class="row">
+				<button
+					class="btn"
+					type="submit"
+					formaction="?/rechazar"
+					formnovalidate
+					onclick={(event) => {
+						if (!confirm('¿Rechazar este reporte? Se borrarán su texto y su foto.'))
+							event.preventDefault();
+					}}
+				>
+					Rechazar
+				</button>
+			</div>
+		</fieldset>
 	</form>
 
 	<div class="detail-side">

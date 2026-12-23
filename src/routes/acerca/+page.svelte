@@ -15,6 +15,7 @@
 
 	<ol>
 		<li>Marcas el lugar y el tipo de daño. Puedes agregar una foto.</li>
+		<li>Recibes un enlace privado para ver qué pasa con tu reporte.</li>
 		<li>Una persona revisa el reporte. Hasta entonces, nadie más lo ve.</li>
 		<li>El daño aparece en el mapa, con los días que lleva abierto.</li>
 		<li>Otras personas confirman si sigue ahí o si ya lo arreglaron.</li>
@@ -24,11 +25,23 @@
 		significan que tenga más daños: puede que allí más personas usen el mapa.
 	</p>
 
+	<h2 id="verificacion">Cómo se verifica un daño</h2>
+	<ul>
+		<li><strong>Confirmado por vecinos:</strong> dos o más personas dijeron que sigue ahí.</li>
+		<li><strong>Informado por la prensa:</strong> tiene el enlace a una nota.</li>
+		<li><strong>Revisado:</strong> una persona lo aprobó, pero nadie más lo ha confirmado.</li>
+	</ul>
+	<p>
+		Al reportar o confirmar puedes marcar «Estoy en el lugar ahora». Tu dispositivo compara tu
+		ubicación con el punto, y cuenta si estás a menos de 150 metros. Es una pista, no una prueba: la
+		ubicación de un celular se puede falsificar.
+	</p>
+
 	<h2 id="fuentes">De dónde salen los reportes</h2>
 	<p>
-		El mapa empezó con daños informados por la prensa. Esos reportes dicen «Según» y el nombre del
-		medio, con un enlace a la nota. Su ubicación puede ser aproximada y el daño pudo cambiar desde
-		entonces. Los demás los envían las personas desde este sitio.
+		El mapa empezó con daños informados por la prensa. Cada uno nombra el medio y enlaza la nota. Su
+		ubicación puede ser aproximada y el daño pudo cambiar desde entonces. Los demás los envían las
+		personas desde este sitio.
 	</p>
 
 	<h2 id="canales">Canales oficiales</h2>
@@ -66,7 +79,15 @@
 			cubiertas y eliminamos la original.
 		</li>
 		<li>
-			Para frenar abusos, guardamos por un máximo de una hora un código que se calcula con tu
+			Si marcas que estás en el lugar, tu ubicación no se envía: guardamos solo que la comprobación
+			salió bien. «Cerca de mí» también ordena la lista en tu dispositivo.
+		</li>
+		<li>
+			El enlace para seguir tu reporte es privado. No guardamos el enlace, solo un código que
+			permite reconocerlo, así que no lo podemos recuperar.
+		</li>
+		<li>
+			Para frenar abusos, guardamos por un máximo de un día un código que se calcula con tu
 			dirección IP. No guardamos la dirección.
 		</li>
 		<li>

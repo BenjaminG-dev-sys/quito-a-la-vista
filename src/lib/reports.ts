@@ -12,6 +12,32 @@ export const STATES = {
 	arreglado: 'Arreglado'
 } as const;
 
+/** Cómo se comprobó un daño. Cada reporte muestra solo la más fuerte. */
+export const VERIFICATIONS = {
+	vecinos: 'Confirmado por vecinos',
+	prensa: 'Informado por la prensa',
+	revisado: 'Revisado'
+} as const;
+
+export const REJECT_REASONS = {
+	repetido: { label: 'Ya está en el mapa', message: 'Ese daño ya estaba en el mapa.' },
+	ubicacion: {
+		label: 'No se puede ubicar',
+		message: 'No pudimos identificar el lugar. Puedes enviarlo otra vez con el punto exacto.'
+	},
+	no_corresponde: {
+		label: 'No es un daño de la lista',
+		message: 'No es uno de los tipos de daño que muestra el mapa.'
+	},
+	datos_personales: {
+		label: 'Tiene datos personales',
+		message: 'Tenía datos personales. Puedes enviarlo otra vez sin ellos.'
+	},
+	otro: { label: 'Otro motivo', message: 'No cumple las normas de publicación.' }
+} as const;
+
+export type Verification = keyof typeof VERIFICATIONS;
+export type RejectReason = keyof typeof REJECT_REASONS;
 export type Kind = keyof typeof KINDS;
 export type State = keyof typeof STATES;
 
@@ -28,12 +54,31 @@ export interface PublicReport {
 	lastSeenAt: number;
 	fixedAt: number | null;
 	confirmations: number;
+	onSiteConfirmations: number;
+	verification: Verification;
 	source: { name: string; url: string } | null;
+	fixSource: { name: string; url: string } | null;
 	isApproximate: boolean;
 }
 
 export const isKind = (value: unknown): value is Kind =>
 	typeof value === 'string' && Object.hasOwn(KINDS, value);
+
+export const isRejectReason = (value: unknown): value is RejectReason =>
+	typeof value === 'string' && Object.hasOwn(REJECT_REASONS, value);
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Todas las palabras deben aparecer, sin importar tildes ni mayúsculas. */
+export function matches(
+	report: Pick<PublicReport, 'kind' | 'place' | 'description'>,
+	search: string
+) {
+	const text = plain(`${KINDS[report.kind].label} ${report.place} ${report.description}`);
+	return plain(search)
+		.split(/\s+/)
+		.every((word) => text.includes(word));
+}
 
 /** Días que el daño estuvo o sigue abierto. Las fechas van en segundos. */
 export function daysOpen(

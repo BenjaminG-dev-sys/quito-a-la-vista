@@ -27,6 +27,12 @@
 		oculto: [['mostrar', 'Volver a mostrar']],
 		rechazado: []
 	} as const;
+	const clues = (report: (typeof data.reports)[number]) =>
+		[
+			report.photo_key && 'tiene foto',
+			report.on_site && 'enviado desde el lugar',
+			report.nearby && 'hay otro parecido cerca'
+		].filter(Boolean);
 	const empty = {
 		pendientes: 'No hay reportes por revisar.',
 		publicados: 'No hay reportes publicados.',
@@ -79,6 +85,11 @@
 						<td>{formatDate(report.created_at)}</td>
 						<td>
 							{statusLabel[report.status]}
+							{#if report.status === 'pendiente'}
+								<br /><span class="help">
+									{clues(report).join(', ') || 'Sin señales adicionales'}
+								</span>
+							{/if}
 							{#if report.fixed_signals && report.status === 'publicado'}
 								<br /><span class="help">
 									{report.fixed_signals === 1

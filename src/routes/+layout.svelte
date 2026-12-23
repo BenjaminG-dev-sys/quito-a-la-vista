@@ -25,7 +25,8 @@
 		Quito a la Vista
 	</a>
 	<nav aria-label="Principal">
-		<a href="/acerca" aria-current={isActive('/acerca')}>Cómo funciona</a>
+		<a href="/panorama" aria-current={isActive('/panorama')}>Panorama</a>
+		<a class="top-extra" href="/acerca" aria-current={isActive('/acerca')}>Cómo funciona</a>
 		{#if page.url.pathname !== '/reportar'}
 			<a class="btn btn-ink" href="/reportar">Reportar</a>
 		{/if}
@@ -35,6 +36,7 @@
 <main id="contenido">{@render children()}</main>
 
 <footer class="foot">
+	<a href="/panorama">Panorama</a>
 	<a href="/acerca">Cómo funciona</a>
 	<a href="/acerca#privacidad">Privacidad</a>
 	<a href="/acerca#datos">Datos abiertos</a>

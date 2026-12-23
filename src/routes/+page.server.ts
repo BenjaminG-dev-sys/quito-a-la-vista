@@ -1,22 +1,18 @@
 import { env } from 'cloudflare:workers';
-import { isKind } from '#lib/reports.ts';
-import { listPublic, type StateFilter } from '#lib/server/reports.ts';
+import { readFilter } from '#lib/server/filter.ts';
+import { listPublic } from '#lib/server/reports.ts';
 import type { PageServerLoad } from './$types';
 
 const PAGE_SIZE = 25;
-const STATES: StateFilter[] = ['abiertos', 'arreglados', 'todos'];
 
 export const load: PageServerLoad = async ({ url }) => {
-	const kindParam = url.searchParams.get('tipo');
-	const kind = isKind(kindParam) ? kindParam : null;
-	const state = STATES.find((name) => name === url.searchParams.get('estado')) ?? 'abiertos';
-	const reports = await listPublic(env.DB, { kind, state });
+	const filter = readFilter(url);
+	const reports = await listPublic(env.DB, filter);
 	const pages = Math.max(1, Math.ceil(reports.length / PAGE_SIZE));
 	const page = Math.min(pages, Math.max(1, Number(url.searchParams.get('pagina')) || 1));
 
 	return {
-		kind,
-		state,
+		...filter,
 		page,
 		pages,
 		total: reports.length,

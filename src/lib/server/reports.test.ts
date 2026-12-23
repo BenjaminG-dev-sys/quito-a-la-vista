@@ -7,14 +7,19 @@ import {
 	createReport,
 	findNearby,
 	getPublic,
+	getTracking,
+	listForReview,
 	listPublic,
 	parseReport,
 	publicPhotoKey,
 	publish,
 	reject,
+	summarize,
 	transition,
 	type NewReport
 } from './reports.ts';
+import { isOnSite } from '../geo/distance.ts';
+import { matches } from '../reports.ts';
 import { isInQuito } from '../geo/quito.ts';
 import { allow, createSession, isValidSession } from './security.ts';
 
@@ -41,18 +46,19 @@ const report: NewReport = {
 	lat: -0.2201,
 	lng: -78.5123,
 	place: 'Calle de prueba',
-	description: 'Hueco grande'
+	description: 'Hueco grande',
+	isOnSite: false
 };
 
 async function published(overrides: Partial<NewReport> = {}, photoKey: string | null = null) {
-	const id = (await createReport(db, { ...report, ...overrides }, null))!;
+	const { id } = await createReport(db, { ...report, ...overrides }, null);
 	expect(await publish(db, id, { ...report, ...overrides }, photoKey)).toBe(true);
 	return id;
 }
 
 describe('privacidad', () => {
 	test('un reporte pendiente no aparece por ningún camino público', async () => {
-		const id = (await createReport(db, report, 'pendientes/a.jpg'))!;
+		const { id } = await createReport(db, report, 'pendientes/a.jpg');
 		expect(await listPublic(db)).toEqual([]);
 		expect(await getPublic(db, id)).toBeNull();
 		expect(await publicPhotoKey(db, id)).toBeNull();
@@ -61,8 +67,8 @@ describe('privacidad', () => {
 	});
 
 	test('rechazar borra el texto y ocultar retira el reporte', async () => {
-		const rejected = (await createReport(db, report, 'pendientes/a.jpg'))!;
-		expect(await reject(db, rejected)).toBe(true);
+		const { id: rejected } = await createReport(db, report, 'pendientes/a.jpg');
+		expect(await reject(db, rejected, 'otro')).toBe(true);
 		const row = await db
 			.prepare('select place, description, photo_key from reports where id = ?')
 			.bind(rejected)
@@ -80,7 +86,7 @@ describe('ciclo de un reporte', () => {
 	test('no se puede publicar dos veces ni saltar pasos', async () => {
 		const id = await published();
 		expect(await publish(db, id, report, null)).toBe(false);
-		expect(await reject(db, id)).toBe(false);
+		expect(await reject(db, id, 'otro')).toBe(false);
 		expect(await transition(db, id, 'reabrir')).toBe(false);
 	});
 
@@ -117,6 +123,98 @@ describe('ciclo de un reporte', () => {
 		await addSignal(db, id, 'a', 'arreglado');
 		expect((await getPublic(db, id))?.confirmations).toBe(1);
 	});
+});
+
+describe('verificación', () => {
+	test('la etiqueta sube solo con dos personas y prefiere a los vecinos', async () => {
+		const id = await published();
+		const label = async () => (await getPublic(db, id))?.verification;
+		expect(await label()).toBe('revisado');
+		await addSignal(db, id, 'a', 'sigue', true);
+		expect(await label()).toBe('revisado');
+		await db
+			.prepare(`update reports set source_name = 'Medio', source_url = 'https://a.ec' where id = ?`)
+			.bind(id)
+			.run();
+		expect(await label()).toBe('prensa');
+		await addSignal(db, id, 'b', 'sigue');
+		expect(await getPublic(db, id)).toMatchObject({
+			verification: 'vecinos',
+			confirmations: 2,
+			onSiteConfirmations: 1
+		});
+	});
+
+	test.each([
+		['cerca y precisa', 0.001, 20, true],
+		['a más de 150 metros', 0.0014, 20, false],
+		['imprecisa', 0, 101, false]
+	])('ubicación %s', (_, offset, accuracy, expected) => {
+		const fix = { lat: report.lat + offset, lng: report.lng, accuracy };
+		expect(isOnSite(fix, report)).toBe(expected);
+	});
+
+	test('el panel pone primero los pendientes con más señales', async () => {
+		const { id: plain } = await createReport(db, report, null);
+		const { id: strong } = await createReport(db, { ...report, isOnSite: true }, 'pendientes/a');
+		await published({ lat: report.lat + 0.0003 });
+		const list = await listForReview(db, ['pendiente']);
+		expect(list.map(({ id }) => id)).toEqual([strong, plain]);
+		expect(list[0]).toMatchObject({ on_site: 1, nearby: 1 });
+	});
+});
+
+describe('seguimiento', () => {
+	test('muestra cada paso y el motivo, y no acepta otro código', async () => {
+		const { id, code } = await createReport(db, report, null);
+		expect(await getTracking(db, code)).toMatchObject({ id, status: 'pendiente' });
+		expect(await getTracking(db, crypto.randomUUID())).toBeNull();
+		await reject(db, id, 'repetido');
+		expect(await getTracking(db, code)).toMatchObject({ status: 'rechazado', reason: 'repetido' });
+	});
+
+	test('el código no queda en la base ni sale en los datos públicos', async () => {
+		const { id, code } = await createReport(db, report, null);
+		await publish(db, id, report, null);
+		const row = await db.prepare('select * from reports where id = ?').bind(id).first();
+		expect(JSON.stringify(row)).not.toContain(code);
+		expect(await getTracking(db, String(row!.tracking_hash))).toBeNull();
+		const output = toCsv(await listPublic(db)) + JSON.stringify(await listPublic(db));
+		expect(output).not.toContain(String(row!.tracking_hash));
+	});
+});
+
+test('busca todas las palabras sin importar tildes', () => {
+	const item = { kind: 'bache', place: 'Av. Simón Bolívar', description: 'Junto a Ñuca' } as const;
+	for (const text of ['simon bolivar', 'BOLÍVAR bache', 'ñuca', '  simón ']) {
+		expect(matches(item, text.trim()), text).toBe(true);
+	}
+	expect(matches(item, 'bolivar occidental')).toBe(false);
+});
+
+test('el panorama cuenta todo y da el tiempo de arreglo solo con cinco', async () => {
+	const ids = await Promise.all(Array.from({ length: 6 }, () => published()));
+	await published({ kind: 'fuga_agua' });
+	for (const [index, id] of ids.slice(0, 5).entries()) {
+		if (index === 4) expect(summarize(await listPublic(db)).typicalDays).toBeNull();
+		await transition(db, id, 'arreglar');
+		await db
+			.prepare('update reports set created_at = fixed_at - ? where id = ?')
+			.bind([1, 2, 10, 40, 90][index] * 86400, id)
+			.run();
+	}
+	const summary = summarize(await listPublic(db));
+	expect(summary).toMatchObject({
+		total: 7,
+		typicalDays: 10,
+		states: { abierto: 2, sin_confirmar: 0, arreglado: 5 },
+		verifications: { vecinos: 0, prensa: 0, revisado: 7 }
+	});
+	expect(summary.kinds.map(({ kind, total }) => [kind, total])).toEqual([
+		['bache', 6],
+		['fuga_agua', 1]
+	]);
+	expect(summary.oldest).toHaveLength(2);
 });
 
 test('filtra por tipo y estado', async () => {
@@ -201,7 +299,7 @@ test('las descargas son seguras y completas', async () => {
 	const csv = toCsv(reports);
 	expect(csv).toContain(`'=1+1,"Dice ""cuidado"", y más"`);
 	const [header, row] = csv.trim().split('\r\n');
-	expect(header.split(',')).toHaveLength(14);
+	expect(header.split(',')).toHaveLength(17);
 	expect(row).toMatch(/,-0\.2201,-78\.5123$/);
 	expect(toGeoJson(reports).features[0].geometry.coordinates).toEqual([-78.5123, -0.2201]);
 });
@@ -219,4 +317,16 @@ test('los reportes de prensa están en Quito, citan su nota y no se repiten', as
 	}
 	await load.run();
 	expect(await listPublic(db)).toHaveLength(reports.length);
+
+	const news = new URL('../../../db/novedades-prensa.sql', import.meta.url);
+	const text = readFileSync(news, 'utf8');
+	const expected = text.match(/^\t\('/gm)!.length;
+	const { meta } = await db.prepare(text).run();
+	const fixed = (await listPublic(db)).filter(({ fixSource }) => fixSource);
+	expect(fixed, 'cada novedad debe encontrar su reporte').toHaveLength(expected);
+	expect(meta.changes).toBeGreaterThanOrEqual(expected);
+	for (const report of fixed) {
+		expect(report.state, report.place).toBe('arreglado');
+		expect(report.fixedAt, report.place).toBeGreaterThanOrEqual(report.createdAt);
+	}
 });

@@ -25,12 +25,13 @@ export const actions: Actions = {
 		if (photo.error !== undefined) {
 			return fail(400, { values, errors: { photo: photo.error }, message: 'Revisa la foto.' });
 		}
+		let code: string;
 		try {
-			await createReport(env.DB, report, photo.key);
+			({ code } = await createReport(env.DB, report, photo.key));
 		} catch (error) {
 			if (photo.key) await env.PHOTOS.delete(photo.key);
 			throw error;
 		}
-		redirect(303, '/reportar/listo');
+		redirect(303, `/seguimiento/${code}`);
 	}
 };

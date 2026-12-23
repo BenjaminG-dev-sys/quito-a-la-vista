@@ -1,5 +1,17 @@
 import { isInQuito } from '#lib/geo/quito.ts';
-import { isKind, type Kind, type PublicReport } from '#lib/reports.ts';
+import { METERS_PER_DEGREE, metersBetween } from '#lib/geo/distance.ts';
+import {
+	daysOpen,
+	isKind,
+	KINDS,
+	matches,
+	type Kind,
+	type PublicReport,
+	type RejectReason,
+	type State,
+	type Verification
+} from '#lib/reports.ts';
+import { getSecret, sign } from './security.ts';
 
 export type Status = 'pendiente' | 'publicado' | 'arreglado' | 'rechazado' | 'oculto';
 
@@ -18,7 +30,10 @@ interface PublicRow {
 	created_at: number;
 	last_seen_at: number;
 	fixed_at: number | null;
+	fix_source_name: string | null;
+	fix_source_url: string | null;
 	confirmations: number;
+	on_site_confirmations: number;
 }
 
 export interface AdminReport {
@@ -32,7 +47,13 @@ export interface AdminReport {
 	photo_key: string | null;
 	created_at: number;
 	fixed_signals: number;
+	on_site: number;
+	nearby: number;
 }
+
+const NEARBY_METERS = 60;
+/** Con menos personas, una sola podría dar un daño por confirmado. */
+const MIN_CONFIRMATIONS = 2;
 
 const toPublic = (row: PublicRow): PublicReport => ({
 	id: row.id,
@@ -47,7 +68,14 @@ const toPublic = (row: PublicRow): PublicReport => ({
 	lastSeenAt: row.last_seen_at,
 	fixedAt: row.fixed_at,
 	confirmations: row.confirmations,
+	onSiteConfirmations: row.on_site_confirmations,
+	verification:
+		row.confirmations >= MIN_CONFIRMATIONS ? 'vecinos' : row.source_name ? 'prensa' : 'revisado',
 	source: row.source_name && row.source_url ? { name: row.source_name, url: row.source_url } : null,
+	fixSource:
+		row.fix_source_name && row.fix_source_url
+			? { name: row.fix_source_name, url: row.fix_source_url }
+			: null,
 	isApproximate: row.is_approximate === 1
 });
 
@@ -55,7 +83,7 @@ export type StateFilter = 'abiertos' | 'arreglados' | 'todos';
 
 export async function listPublic(
 	db: D1Database,
-	filter: { kind?: Kind | null; state?: StateFilter } = {}
+	filter: { kind?: Kind | null; state?: StateFilter; search?: string } = {}
 ) {
 	const { results } = await db
 		.prepare(
@@ -66,7 +94,9 @@ export async function listPublic(
 		)
 		.bind(filter.kind ?? null, filter.state ?? 'todos')
 		.all<PublicRow>();
-	return results.map(toPublic);
+	const reports = results.map(toPublic);
+	const { search } = filter;
+	return search ? reports.filter((report) => matches(report, search)) : reports;
 }
 
 export async function getPublic(db: D1Database, id: number) {
@@ -83,15 +113,13 @@ export const publicPhotoKey = (db: D1Database, id: number) =>
 		.bind(id)
 		.first<string>('photo_key');
 
-const METERS_PER_DEGREE = 111_320;
-
 /** Daños abiertos del mismo tipo a pocos metros, para no repetir reportes. */
 export async function findNearby(
 	db: D1Database,
 	kind: Kind,
 	lat: number,
 	lng: number,
-	meters = 60
+	meters = NEARBY_METERS
 ) {
 	const delta = meters / METERS_PER_DEGREE;
 	const { results } = await db
@@ -102,11 +130,10 @@ export async function findNearby(
 		)
 		.bind(kind, lat, lng, delta)
 		.all<PublicRow>();
-	// Quito está sobre la línea ecuatorial: un grado mide casi lo mismo en ambos ejes.
 	return results
 		.map((row) => ({
 			report: toPublic(row),
-			meters: Math.round(Math.hypot(row.lat - lat, row.lng - lng) * METERS_PER_DEGREE)
+			meters: metersBetween(row, { lat, lng })
 		}))
 		.filter((item) => item.meters <= meters)
 		.sort((a, b) => a.meters - b.meters)
@@ -119,6 +146,7 @@ export interface NewReport {
 	lng: number;
 	place: string;
 	description: string;
+	isOnSite: boolean;
 }
 
 export function parseReport(form: FormData) {
@@ -150,34 +178,69 @@ export function parseReport(form: FormData) {
 		lat: Number(lat.toFixed(5)),
 		lng: Number(lng.toFixed(5)),
 		place: values.place,
-		description: values.description
+		description: values.description,
+		isOnSite: form.get('en_lugar') === 'si'
 	};
 	return { values, report };
 }
 
+const trackingHash = async (db: D1Database, code: string) =>
+	sign(await getSecret(db), `seguimiento:${code}`);
+
+/** Devuelve el código del enlace de seguimiento. La base guarda solo su versión irreversible. */
 export async function createReport(db: D1Database, report: NewReport, photoKey: string | null) {
+	const code = crypto.randomUUID();
+	const id = await db
+		.prepare(
+			`insert into reports (kind, lat, lng, place, description, photo_key, on_site, tracking_hash)
+			 values (?, ?, ?, ?, ?, ?, ?, ?) returning id`
+		)
+		.bind(
+			report.kind,
+			report.lat,
+			report.lng,
+			report.place,
+			report.description,
+			photoKey,
+			Number(report.isOnSite),
+			await trackingHash(db, code)
+		)
+		.first<number>('id');
+	return { id: id!, code };
+}
+
+export async function getTracking(db: D1Database, code: string) {
 	return db
 		.prepare(
-			`insert into reports (kind, lat, lng, place, description, photo_key)
-			 values (?, ?, ?, ?, ?, ?) returning id`
+			`select id, kind, status, place, created_at as createdAt, reject_reason as reason
+			 from reports where tracking_hash = ?`
 		)
-		.bind(report.kind, report.lat, report.lng, report.place, report.description, photoKey)
-		.first<number>('id');
+		.bind(await trackingHash(db, code))
+		.first<{
+			id: number;
+			kind: Kind;
+			status: Status;
+			place: string;
+			createdAt: number;
+			reason: RejectReason | null;
+		}>();
 }
 
 export async function addSignal(
 	db: D1Database,
 	id: number,
 	voter: string,
-	kind: 'sigue' | 'arreglado'
+	kind: 'sigue' | 'arreglado',
+	isOnSite = false
 ) {
 	const result = await db
 		.prepare(
-			`insert into signals (report_id, voter, kind)
-			 select id, ?2, ?3 from public_reports where id = ?1 and state <> 'arreglado'
-			 on conflict (report_id, voter) do update set kind = excluded.kind, created_at = unixepoch()`
+			`insert into signals (report_id, voter, kind, on_site)
+			 select id, ?2, ?3, ?4 from public_reports where id = ?1 and state <> 'arreglado'
+			 on conflict (report_id, voter) do update set
+				kind = excluded.kind, on_site = excluded.on_site, created_at = unixepoch()`
 		)
-		.bind(id, voter, kind)
+		.bind(id, voter, kind, Number(isOnSite))
 		.run();
 	if (!result.meta.changes) return false;
 	if (kind === 'sigue') {
@@ -192,15 +255,23 @@ export const getSignal = (db: D1Database, id: number, voter: string) =>
 		.bind(id, voter)
 		.first<'sigue' | 'arreglado'>('kind');
 
-const ADMIN_COLUMNS = `id, kind, status, lat, lng, place, description, photo_key, created_at,
-	(select count(*) from signals where report_id = reports.id and signals.kind = 'arreglado') as fixed_signals`;
+const ADMIN_COLUMNS = `id, kind, status, lat, lng, place, description, photo_key, created_at, on_site,
+	(select count(*) from signals where report_id = reports.id and signals.kind = 'arreglado') as fixed_signals,
+	(
+		select count(*) from reports as other
+		where other.kind = reports.kind and other.status = 'publicado' and other.id <> reports.id
+			and abs(other.lat - reports.lat) <= ${NEARBY_METERS / METERS_PER_DEGREE}
+			and abs(other.lng - reports.lng) <= ${NEARBY_METERS / METERS_PER_DEGREE}
+	) as nearby`;
 
 export async function listForReview(db: D1Database, statuses: Status[]) {
 	const { results } = await db
 		.prepare(
 			`select ${ADMIN_COLUMNS} from reports
 			 where status in (select value from json_each(?))
-			 order by fixed_signals desc, created_at limit 200`
+			 order by fixed_signals desc,
+				(photo_key is not null) + on_site + (nearby > 0) desc, created_at
+			 limit 200`
 		)
 		.bind(JSON.stringify(statuses))
 		.all<AdminReport>();
@@ -229,13 +300,14 @@ export async function publish(
 }
 
 /** Al rechazar se borra lo que escribió la persona; queda solo el registro de la decisión. */
-export async function reject(db: D1Database, id: number) {
+export async function reject(db: D1Database, id: number, reason: RejectReason) {
 	const { meta } = await db
 		.prepare(
-			`update reports set status = 'rechazado', place = '', description = '', photo_key = null
+			`update reports set status = 'rechazado', place = '', description = '', photo_key = null,
+			 reject_reason = ?
 			 where id = ? and status = 'pendiente'`
 		)
-		.bind(id)
+		.bind(reason, id)
 		.run();
 	return meta.changes === 1;
 }
@@ -244,7 +316,7 @@ const TRANSITIONS = {
 	arreglar: { from: 'publicado', set: "status = 'arreglado', fixed_at = unixepoch()" },
 	reabrir: {
 		from: 'arreglado',
-		set: "status = 'publicado', fixed_at = null, last_seen_at = unixepoch()"
+		set: "status = 'publicado', fixed_at = null, last_seen_at = unixepoch(), fix_source_url = null, fix_source_name = null"
 	},
 	ocultar: { from: 'publicado', set: "status = 'oculto'" },
 	mostrar: { from: 'oculto', set: "status = 'publicado'" }
@@ -261,4 +333,45 @@ export async function transition(db: D1Database, id: number, action: Transition)
 		.bind(id, from)
 		.run();
 	return meta.changes === 1;
+}
+
+const count = <T extends string>(keys: T[], values: T[]) =>
+	Object.fromEntries(
+		keys.map((key) => [key, values.filter((value) => value === key).length])
+	) as Record<T, number>;
+
+const states = (reports: PublicReport[]) =>
+	count<State>(
+		['abierto', 'sin_confirmar', 'arreglado'],
+		reports.map(({ state }) => state)
+	);
+
+const MIN_REPAIRS = 5;
+
+export function summarize(reports: PublicReport[]) {
+	const repairs = reports
+		.filter(({ state }) => state === 'arreglado')
+		.map((report) => daysOpen(report))
+		.sort((a, b) => a - b);
+	return {
+		total: reports.length,
+		states: states(reports),
+		kinds: (Object.keys(KINDS) as Kind[])
+			.map((kind) => {
+				const own = reports.filter((report) => report.kind === kind);
+				return { kind, total: own.length, states: states(own) };
+			})
+			.filter(({ total }) => total)
+			.sort((a, b) => b.total - a.total),
+		verifications: count<Verification>(
+			['vecinos', 'prensa', 'revisado'],
+			reports.map(({ verification }) => verification)
+		),
+		oldest: reports
+			.filter(({ state }) => state !== 'arreglado')
+			.sort((a, b) => a.createdAt - b.createdAt)
+			.slice(0, 5),
+		/** Días en que se resolvió la mitad. Con pocos casos no dice nada. */
+		typicalDays: repairs.length >= MIN_REPAIRS ? repairs[Math.ceil(repairs.length / 2) - 1] : null
+	};
 }

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { isKind } from '#lib/reports.ts';
+import { isKind, isRejectReason } from '#lib/reports.ts';
 import { storePhoto } from '#lib/server/photos.ts';
 import { findNearby, getForReview, publish, reject } from '#lib/server/reports.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -51,11 +51,13 @@ export const actions: Actions = {
 		if (report.photo_key) await env.PHOTOS.delete(report.photo_key);
 		redirect(303, '/revisar');
 	},
-	rechazar: async ({ params, locals }) => {
+	rechazar: async ({ params, request, locals }) => {
 		if (!locals.isReviewer) error(403, 'Entra al panel para continuar.');
 		const id = Number(params.id);
+		const reason = (await request.formData()).get('motivo');
+		if (!isRejectReason(reason)) return fail(400, { message: 'Elige el motivo del rechazo.' });
 		const report = await getForReview(env.DB, id);
-		if (!report || !(await reject(env.DB, id))) {
+		if (!report || !(await reject(env.DB, id, reason))) {
 			return fail(409, { message: 'Este reporte ya fue revisado.' });
 		}
 		if (report.photo_key) await env.PHOTOS.delete(report.photo_key);

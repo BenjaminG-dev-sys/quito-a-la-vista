@@ -1,4 +1,4 @@
-import { KINDS, STATES, type PublicReport } from '#lib/reports.ts';
+import { KINDS, STATES, VERIFICATIONS, type PublicReport } from '#lib/reports.ts';
 
 const iso = (seconds: number | null) =>
 	seconds === null ? '' : new Date(seconds * 1000).toISOString();
@@ -15,7 +15,10 @@ const toRecord = (report: PublicReport) => ({
 	ubicacion_aproximada: report.isApproximate ? 'sí' : 'no',
 	reportado: iso(report.createdAt),
 	visto_por_ultima_vez: iso(report.lastSeenAt),
-	arreglado: iso(report.fixedAt)
+	arreglado: iso(report.fixedAt),
+	enlace_arreglo: report.fixSource?.url ?? '',
+	verificacion: VERIFICATIONS[report.verification],
+	confirmaciones_en_el_lugar: report.onSiteConfirmations
 });
 
 function csvCell(value: string | number) {
@@ -39,6 +42,9 @@ export function toCsv(reports: PublicReport[]) {
 		'reportado',
 		'visto_por_ultima_vez',
 		'arreglado',
+		'enlace_arreglo',
+		'verificacion',
+		'confirmaciones_en_el_lugar',
 		'latitud',
 		'longitud'
 	];

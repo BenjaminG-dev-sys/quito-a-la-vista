@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import OnSite from '#lib/components/OnSite.svelte';
 	import PlacePicker from '#lib/components/PlacePicker.svelte';
 	import Sign from '#lib/components/Sign.svelte';
 	import { isInQuito } from '#lib/geo/quito.ts';
@@ -125,6 +126,7 @@
 				</ul>
 			</div>
 		{/if}
+		<OnSite point={lat && lng ? { lat: Number(lat), lng: Number(lng) } : null} />
 		<label class="field">
 			Calle o referencia <span class="optional">(opcional)</span>
 			<input name="lugar" maxlength="120" bind:value={place} autocomplete="off" />
