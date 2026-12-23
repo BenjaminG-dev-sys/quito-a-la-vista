@@ -1,12 +1,12 @@
 <div align="center">
 
-<a href="https://integroecuador.dev"><img src="docs/marca.png" alt="Quito a la Vista" width="640"></a>
+<a href="https://quito.integroecuador.dev"><img src="docs/marca.png" alt="Quito a la Vista" width="640"></a>
 
 <h1>Quito a la Vista</h1>
 
 Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y contenedores dañados en Quito.
 
-**[Abrir el mapa](https://integroecuador.dev)** &nbsp;|&nbsp; [Reportar un daño](https://integroecuador.dev/reportar) &nbsp;|&nbsp; [Descargar los datos](https://integroecuador.dev/datos/reportes.csv)
+**[Abrir el mapa](https://quito.integroecuador.dev)** &nbsp;|&nbsp; [Reportar un daño](https://quito.integroecuador.dev/reportar) &nbsp;|&nbsp; [Descargar los datos](https://quito.integroecuador.dev/datos/reportes.csv)
 
 [![CI](https://github.com/BenjaminG-dev-sys/quito-a-la-vista/actions/workflows/ci.yml/badge.svg)](https://github.com/BenjaminG-dev-sys/quito-a-la-vista/actions/workflows/ci.yml)
 [![Licencia: AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-1f1714)](LICENSE)
@@ -87,7 +87,7 @@ Todo el código y sus dependencias son abiertos, sin Google Maps, Mapbox ni clav
 - Las fotos pierden sus metadatos. Quien revisa cubre caras y placas, y la original se borra al publicar.
 - No hay cuentas, analítica ni publicidad. La dirección IP no se guarda.
 
-El detalle está en [integroecuador.dev/acerca](https://integroecuador.dev/acerca#privacidad).
+El detalle está en [quito.integroecuador.dev/acerca](https://quito.integroecuador.dev/acerca#privacidad).
 
 ## Publicar tu propia copia
 

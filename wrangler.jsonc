@@ -3,7 +3,7 @@
 	"name": "quito-a-la-vista",
 	"compatibility_date": "2026-12-01",
 	"compatibility_flags": ["nodejs_compat"],
-	"routes": [{ "pattern": "integroecuador.dev", "custom_domain": true }],
+	"routes": [{ "pattern": "quito.integroecuador.dev", "custom_domain": true }],
 	"workers_dev": false,
 	"assets": { "binding": "ASSETS" },
 	"d1_databases": [
