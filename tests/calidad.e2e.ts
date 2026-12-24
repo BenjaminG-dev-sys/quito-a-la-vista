@@ -138,6 +138,20 @@ test('en una red 3G se lee pronto, y una falla no borra lo escrito', async ({ pa
 	await expect(page.getByRole('heading', { name: 'Tu reporte está en revisión' })).toBeVisible();
 });
 
+test('si el mapa no puede abrir, se ofrecen las coordenadas', async ({ page }) => {
+	await page.addInitScript(() => {
+		const original = HTMLCanvasElement.prototype.getContext;
+		HTMLCanvasElement.prototype.getContext = function (
+			this: HTMLCanvasElement,
+			...args: unknown[]
+		) {
+			return String(args[0]).startsWith('webgl') ? null : Reflect.apply(original, this, args);
+		} as typeof original;
+	});
+	await page.goto('/reportar');
+	await expect(page.getByLabel('Latitud')).toBeVisible();
+});
+
 test('quien reportó puede borrar su reporte', async ({ page }) => {
 	await fillReport(page, 'Prueba para borrar');
 	await page.getByRole('button', { name: 'Enviar reporte' }).click();
@@ -172,12 +186,18 @@ test('una dirección mal escrita no cuenta como falla del servidor', async ({
 });
 
 test('el panel muestra visitas y errores, y es accesible', async ({ page, browser }) => {
+	const measured = () => page.waitForResponse('**/api/medir');
+	// La visita contada indica que la página ya inició y escucha los errores.
+	const visit = measured();
 	await page.goto('/panorama');
+	await visit;
+	const failure = measured();
 	await page.evaluate(() => {
 		setTimeout(() => {
 			throw new Error('Falla de prueba en /seguimiento/123e4567-e89b-42d3-a456-426614174000');
 		});
 	});
+	await failure;
 	const reviewer = await (await browser.newContext()).newPage();
 	await login(reviewer);
 	await expectAccessible(reviewer, '/revisar');

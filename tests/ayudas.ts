@@ -6,7 +6,13 @@ const password = /ADMIN_PASSWORD=(.+)/.exec(readFileSync('.dev.vars', 'utf8'))![
 export async function fillReport(page: Page, place: string) {
 	await page.goto('/reportar');
 	await page.getByRole('radio', { name: 'Bache o hueco' }).check({ force: true });
-	await page.getByText('Escribir las coordenadas').click();
+	// Si el mapa no puede abrir, la página ya muestra estos campos: otro clic los cerraría.
+	await expect(async () => {
+		if (!(await page.getByLabel('Latitud').isVisible())) {
+			await page.getByText('Escribir las coordenadas').click();
+		}
+		await expect(page.getByLabel('Latitud')).toBeVisible({ timeout: 500 });
+	}).toPass();
 	await page.getByLabel('Latitud').fill('-0.22010');
 	await page.getByLabel('Longitud').fill('-78.51230');
 	await page.getByLabel('Calle o referencia').fill(place);
