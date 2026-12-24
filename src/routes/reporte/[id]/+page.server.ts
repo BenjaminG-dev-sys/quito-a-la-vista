@@ -1,9 +1,10 @@
 import { env } from 'cloudflare:workers';
 import { error, fail } from '@sveltejs/kit';
-import { storePhoto } from '#lib/server/photos.ts';
+import { readForm } from '#lib/server/form.ts';
+import { hasPhoto, storePhoto } from '#lib/server/photos.ts';
 import { addFixPhoto, getHistory } from '#lib/server/repairs.ts';
 import { addSignal, getPublic, getSignal } from '#lib/server/reports.ts';
-import { allow } from '#lib/server/security.ts';
+import { allow, allowPhotoToday } from '#lib/server/security.ts';
 import { ensureVoter, readVoter } from '#lib/server/voter.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -21,7 +22,7 @@ export const load: PageServerLoad = async ({ params, cookies }) => {
 
 export const actions: Actions = {
 	senal: async ({ params, request, cookies, getClientAddress }) => {
-		const form = await request.formData();
+		const form = await readForm(request);
 		const kind = form.get('senal');
 		if (kind !== 'sigue' && kind !== 'arreglado')
 			return fail(400, { message: 'Elige una opción.' });
@@ -46,13 +47,16 @@ export const actions: Actions = {
 	},
 	foto: async ({ params, request, getClientAddress }) => {
 		const id = Number(params.id);
-		const form = await request.formData();
+		const form = await readForm(request);
 		if (!(await getPublic(env.DB, id))) error(404, 'Este reporte no existe o ya no es público.');
 		if (
 			!(await allow(env.DB, 'foto', getClientAddress(), 10, 3600)) ||
 			!(await allow(env.DB, `foto-${id}`, getClientAddress(), 3, 86400))
 		) {
 			return fail(429, { photoError: 'Ya llegaron varias fotos desde tu conexión.' });
+		}
+		if (hasPhoto(form) && !(await allowPhotoToday(env.DB))) {
+			return fail(429, { photoError: 'Hoy ya no podemos recibir más fotos. Intenta mañana.' });
 		}
 		const photo = await storePhoto(env.PHOTOS, form.get('foto'), 'pendientes');
 		if (photo.error !== undefined) return fail(400, { photoError: photo.error });

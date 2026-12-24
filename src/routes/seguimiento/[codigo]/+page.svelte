@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import ShareLink from '#lib/components/ShareLink.svelte';
 	import { formatDate, KINDS, REJECT_REASONS } from '#lib/reports.ts';
@@ -59,4 +60,14 @@
 		<a class="btn" href="/">Ver el mapa</a>
 		<a class="btn" href="/reportar">Reportar otro daño</a>
 	</div>
+
+	<details>
+		<summary>Borrar mi reporte</summary>
+		<form class="stack" method="POST" action="?/borrar" {@attach enhance()}>
+			<p>
+				Se borrarán el reporte, sus fotos y las respuestas de otras personas. No se puede deshacer.
+			</p>
+			<div class="row"><button class="btn" type="submit">Borrar definitivamente</button></div>
+		</form>
+	</details>
 </div>

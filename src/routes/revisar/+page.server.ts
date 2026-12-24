@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { readForm } from '#lib/server/form.ts';
 import { countPendingFixPhotos, deleteFixPhoto, listFixPhotos } from '#lib/server/repairs.ts';
 import { isTransition, listForReview, transition, type Status } from '#lib/server/reports.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ url }) => {
 export const actions: Actions = {
 	cambiar: async ({ request, locals }) => {
 		if (!locals.isReviewer) error(403, 'Entra al panel para continuar.');
-		const form = await request.formData();
+		const form = await readForm(request);
 		const action = form.get('accion');
 		if (!isTransition(action)) return fail(400, { message: 'Esa acción no existe.' });
 		if (!(await transition(env.DB, Number(form.get('id')), action))) {
@@ -38,7 +39,7 @@ export const actions: Actions = {
 	},
 	quitar: async ({ request, locals }) => {
 		if (!locals.isReviewer) error(403, 'Entra al panel para continuar.');
-		const key = await deleteFixPhoto(env.DB, Number((await request.formData()).get('id')));
+		const key = await deleteFixPhoto(env.DB, Number((await readForm(request)).get('id')));
 		if (key) await env.PHOTOS.delete(key);
 		return { saved: true };
 	},

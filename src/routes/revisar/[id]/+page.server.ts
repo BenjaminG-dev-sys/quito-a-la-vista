@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { readForm } from '#lib/server/form.ts';
 import { isKind, isRejectReason } from '#lib/reports.ts';
 import { storePhoto } from '#lib/server/photos.ts';
 import { findNearby, getForReview, publish, reject } from '#lib/server/reports.ts';
@@ -24,7 +25,7 @@ export const actions: Actions = {
 		if (report?.status !== 'pendiente')
 			return fail(409, { message: 'Este reporte ya fue revisado.' });
 
-		const form = await request.formData();
+		const form = await readForm(request);
 		const kind = form.get('tipo');
 		const place = String(form.get('lugar') ?? '').trim();
 		const description = String(form.get('descripcion') ?? '').trim();
@@ -54,7 +55,7 @@ export const actions: Actions = {
 	rechazar: async ({ params, request, locals }) => {
 		if (!locals.isReviewer) error(403, 'Entra al panel para continuar.');
 		const id = Number(params.id);
-		const reason = (await request.formData()).get('motivo');
+		const reason = (await readForm(request)).get('motivo');
 		if (!isRejectReason(reason)) return fail(400, { message: 'Elige el motivo del rechazo.' });
 		const report = await getForReview(env.DB, id);
 		if (!report || !(await reject(env.DB, id, reason))) {

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { readForm } from '#lib/server/form.ts';
 import { storePhoto } from '#lib/server/photos.ts';
 import { deleteFixPhoto, getFixPhoto, publishFixPhoto } from '#lib/server/repairs.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -18,7 +19,7 @@ export const actions: Actions = {
 		const item = await getFixPhoto(env.DB, id);
 		if (!item || item.publishedAt) return fail(409, { message: 'Esta foto ya fue revisada.' });
 
-		const form = await request.formData();
+		const form = await readForm(request);
 		if (form.get('foto_revisada') !== 'si') {
 			return fail(400, { message: 'Confirma que no se ven caras ni placas.' });
 		}

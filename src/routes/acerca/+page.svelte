@@ -1,10 +1,42 @@
-<svelte:head>
-	<title>Cómo funciona | Quito a la Vista</title>
-	<meta
-		name="description"
-		content="Cómo se revisan los reportes, qué datos guardamos y cómo descargar los datos abiertos."
-	/>
-</svelte:head>
+<script lang="ts">
+	import { page } from '$app/state';
+	import Seo from '#lib/components/Seo.svelte';
+
+	const { origin } = page.url;
+</script>
+
+<Seo
+	title="Cómo funciona"
+	description="Cómo se revisan los reportes, cómo se verifica un daño y cómo descargar los datos abiertos."
+	data={{
+		'@type': 'Dataset',
+		name: 'Daños en las calles de Quito',
+		description:
+			'Baches, socavones, fugas de agua, luminarias y contenedores dañados en Quito, con ubicación, fechas, estado y fuente. Reúne notas de prensa y reportes de personas, revisados antes de publicarse.',
+		url: `${origin}/acerca`,
+		inLanguage: 'es-EC',
+		isAccessibleForFree: true,
+		license: 'https://opendatacommons.org/licenses/odbl/1-0/',
+		spatialCoverage: 'Quito, Ecuador',
+		creator: {
+			'@type': 'Person',
+			name: 'BenjaminG-dev-sys',
+			url: 'https://github.com/BenjaminG-dev-sys'
+		},
+		distribution: [
+			{
+				'@type': 'DataDownload',
+				encodingFormat: 'text/csv',
+				contentUrl: `${origin}/datos/reportes.csv`
+			},
+			{
+				'@type': 'DataDownload',
+				encodingFormat: 'application/geo+json',
+				contentUrl: `${origin}/datos/reportes.geojson`
+			}
+		]
+	}}
+/>
 
 <div class="page prose">
 	<h1>Cómo funciona</h1>
@@ -72,37 +104,10 @@
 	</ul>
 
 	<h2 id="privacidad">Privacidad</h2>
-	<ul>
-		<li>No pedimos tu nombre, correo ni teléfono, y no usamos analítica ni publicidad.</li>
-		<li>
-			Borramos los datos ocultos de cada foto, también las del arreglo. Al revisar, publicamos una
-			copia con caras y placas cubiertas y eliminamos la original.
-		</li>
-		<li>
-			Si marcas que estás en el lugar, tu ubicación no se envía: guardamos solo que la comprobación
-			salió bien. «Cerca de mí» también ordena la lista en tu dispositivo.
-		</li>
-		<li>
-			El enlace para seguir tu reporte es privado. No guardamos el enlace, solo un código que
-			permite reconocerlo, así que no lo podemos recuperar.
-		</li>
-		<li>
-			Para frenar abusos, guardamos por un máximo de un día un código que se calcula con tu
-			dirección IP. No guardamos la dirección.
-		</li>
-		<li>
-			Si confirmas un daño, una cookie evita contar dos veces tu respuesta. Dura 180 días y no sirve
-			para saber quién eres.
-		</li>
-		<li>
-			El sitio funciona en Cloudflare y el fondo del mapa viene de OpenFreeMap. Ambos reciben tu
-			dirección IP para poder responderte.
-		</li>
-	</ul>
 	<p>
-		Para pedir que retiremos un reporte, abre un
-		<a href="https://github.com/BenjaminG-dev-sys/quito-a-la-vista/issues">aviso en GitHub</a> con su
-		enlace. No incluyas datos personales, porque los avisos son públicos.
+		No pedimos tu nombre, correo ni teléfono. Las fotos pierden sus datos ocultos y se publican con
+		caras y placas cubiertas. Mira <a href="/privacidad">qué guardamos</a> y
+		<a href="/privacidad#borrar">cómo borrar tu reporte</a>.
 	</p>
 
 	<h2 id="datos">Datos abiertos</h2>

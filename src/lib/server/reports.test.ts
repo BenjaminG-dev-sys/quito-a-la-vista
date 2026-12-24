@@ -5,6 +5,7 @@ import { toCsv, toGeoJson } from './export.ts';
 import {
 	addSignal,
 	createReport,
+	eraseByTracking,
 	findNearby,
 	getPublic,
 	getTracking,
@@ -31,6 +32,7 @@ import {
 	publicFixPhotoKey,
 	publishFixPhoto
 } from './repairs.ts';
+import { countRecentFailures, getStatus, recordError, recordMeasure } from './monitor.ts';
 import { allow, createSession, isValidSession } from './security.ts';
 
 let platform: Awaited<ReturnType<typeof getPlatformProxy<Cloudflare.Env>>>;
@@ -48,8 +50,8 @@ beforeAll(async () => {
 
 beforeEach(() =>
 	db.batch(
-		['signals', 'fix_photos', 'reopenings', 'reports', 'attempts'].map((name) =>
-			db.prepare(`delete from ${name}`)
+		['signals', 'fix_photos', 'reopenings', 'reports', 'attempts', 'metrics', 'errors'].map(
+			(name) => db.prepare(`delete from ${name}`)
 		)
 	)
 );
@@ -301,6 +303,60 @@ describe('historial y foto del arreglo', () => {
 			{ kind: 'reportado', source: { name: 'Medio' } },
 			{ kind: 'confirmado', count: 2 }
 		]);
+	});
+});
+
+test('quien tiene el enlace borra su reporte, con todas sus fotos', async () => {
+	const { id, code } = await createReport(db, report, 'pendientes/a.jpg');
+	const other = await published();
+	await publish(db, id, report, 'publicas/a.jpg');
+	await addSignal(db, id, 'v', 'sigue');
+	await addFixPhoto(db, id, 'pendientes/f.jpg', false);
+
+	expect(await eraseByTracking(db, crypto.randomUUID())).toBeNull();
+	expect((await eraseByTracking(db, code))?.sort()).toEqual(['pendientes/f.jpg', 'publicas/a.jpg']);
+	expect(await eraseByTracking(db, code)).toBeNull();
+	expect(await getPublic(db, id)).toBeNull();
+	expect(await getPublic(db, other)).not.toBeNull();
+	for (const table of ['signals', 'fix_photos']) {
+		expect(await db.prepare(`select count(*) as n from ${table}`).first('n'), table).toBe(0);
+	}
+});
+
+describe('estado del sitio', () => {
+	test('cuenta visitas y velocidad por día, sin guardar nada más', async () => {
+		for (const value of [1000, 2500, 3000, 9000]) {
+			await recordMeasure(db, { route: '/', name: 'lcp', value });
+		}
+		await recordMeasure(db, { route: '/', name: 'visita' });
+		await recordMeasure(db, { route: '/', name: 'visita' });
+		const status = await getStatus(db);
+		expect(status.visits).toEqual([{ page: 'Mapa', total: 2 }]);
+		expect(status.vitals[0]).toEqual({ vital: 'lcp', samples: 4, good: 50 });
+	});
+
+	test('agrupa fallas, y solo las del servidor activan la alerta', async () => {
+		await recordError(db, 'navegador', '/', 'Falla');
+		expect(await countRecentFailures(db)).toBe(0);
+		await recordError(db, 'servidor', '/', 'Falla');
+		await recordError(db, 'servidor', '/', 'Falla');
+		expect(await countRecentFailures(db)).toBe(1);
+		expect((await getStatus(db)).errors.map(({ count }) => count)).toEqual([2, 1]);
+	});
+
+	test('los errores inventados no llenan la base ni tapan los del servidor', async () => {
+		await db.batch(
+			Array.from({ length: 200 }, (_, i) =>
+				db
+					.prepare(
+						`insert into errors (fingerprint, origin, route, message) values (?, 'navegador', '/', 'x')`
+					)
+					.bind(String(i))
+			)
+		);
+		await recordError(db, 'navegador', '/', 'Uno más');
+		await recordError(db, 'servidor', '/', 'Real');
+		expect(await db.prepare('select count(*) as n from errors').first('n')).toBe(201);
 	});
 });
 

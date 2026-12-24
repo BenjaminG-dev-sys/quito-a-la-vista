@@ -15,6 +15,31 @@
 		}
 	],
 	"r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "quito-a-la-vista-fotos" }],
+	// Consultas a /api y /datos por conexión. Cloudflare lleva la cuenta en memoria.
+	"ratelimits": [
+		{ "name": "LIMIT", "namespace_id": "6767", "simple": { "limit": 120, "period": 60 } }
+	],
 	// Solo errores: sin registrar cada visita ni su dirección IP.
-	"observability": { "enabled": true, "logs": { "invocation_logs": false } }
+	"observability": { "enabled": true, "logs": { "invocation_logs": false } },
+	// Copia para ensayar cambios, con su propia base y sus propias fotos.
+	"env": {
+		"pruebas": {
+			"name": "quito-a-la-vista-pruebas",
+			"routes": [],
+			"workers_dev": true,
+			"vars": { "IS_STAGING": "si" },
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "quito-a-la-vista-pruebas",
+					"database_id": "4dd61e40-d639-4424-ac9b-ab04cc60667e",
+					"migrations_dir": "db/migrations"
+				}
+			],
+			"r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "quito-a-la-vista-fotos-pruebas" }],
+			"ratelimits": [
+				{ "name": "LIMIT", "namespace_id": "6768", "simple": { "limit": 120, "period": 60 } }
+			]
+		}
+	}
 }

@@ -75,6 +75,30 @@ a:hover {
 	transform: translateY(var(--space-xs));
 }
 
+/* Espera un momento: si la página llega pronto, no parpadea. */
+.loading {
+	position: fixed;
+	inset-block-start: 0;
+	inset-inline: 0;
+	z-index: var(--z-tooltip);
+	height: var(--space-2xs);
+	background: var(--color-accent-2);
+	opacity: 0;
+	transform-origin: left;
+	animation: loading 8s var(--ease-out) var(--dur-long) forwards;
+}
+
+@keyframes loading {
+	from {
+		opacity: 1;
+		transform: scaleX(0);
+	}
+	to {
+		opacity: 1;
+		transform: scaleX(0.9);
+	}
+}
+
 /* Encabezado y pie */
 .top {
 	position: sticky;

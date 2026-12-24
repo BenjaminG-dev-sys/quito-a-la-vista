@@ -60,6 +60,11 @@ function concat(parts: Uint8Array[]) {
 	return output;
 }
 
+export const hasPhoto = (form: FormData) => {
+	const file = form.get('foto');
+	return file instanceof File && file.size > 0;
+};
+
 export type PhotoResult =
 	{ key: string | null; error?: undefined } | { key?: undefined; error: string };
 

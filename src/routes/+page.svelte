@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import ReportMap from '#lib/components/ReportMap.svelte';
 	import ReportRow from '#lib/components/ReportRow.svelte';
+	import Seo from '#lib/components/Seo.svelte';
 	import { getFix, metersBetween, type Point } from '#lib/geo/distance.ts';
 	import { KINDS, type Kind, type PublicReport } from '#lib/reports.ts';
 	import type { PageProps } from './$types';
@@ -97,19 +98,17 @@
 	}
 </script>
 
-<svelte:head>
-	<title>Daños en las calles de Quito | Quito a la Vista</title>
-	<meta
-		name="description"
-		content="Mapa público de baches, socavones, fugas de agua, luminarias y contenedores dañados en Quito."
-	/>
-	<meta property="og:title" content="Daños en las calles de Quito" />
-	<meta
-		property="og:description"
-		content="Mira los daños en el mapa, reporta uno o confirma si ya lo arreglaron."
-	/>
-	<meta property="og:image" content="{page.url.origin}/compartir.png" />
-</svelte:head>
+<Seo
+	title="Daños en las calles de Quito"
+	description="Mapa público de baches, socavones, fugas de agua, luminarias y contenedores dañados en Quito. Repórtalos sin crear una cuenta."
+	data={{
+		'@type': 'WebSite',
+		name: 'Quito a la Vista',
+		url: `${page.url.origin}/`,
+		inLanguage: 'es-EC',
+		description: 'Mapa público e independiente de daños en las calles de Quito, Ecuador.'
+	}}
+/>
 
 <div class="explore">
 	<ReportMap points={data.points} label="Mapa de daños reportados. La lista contiene lo mismo." />

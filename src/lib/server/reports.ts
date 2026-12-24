@@ -226,6 +226,26 @@ export async function getTracking(db: D1Database, code: string) {
 		}>();
 }
 
+/**
+ * Borra el reporte de quien tiene su enlace, con sus respuestas e historial.
+ * Devuelve las fotos que también hay que eliminar, o null si el enlace no existe.
+ */
+export async function eraseByTracking(db: D1Database, code: string) {
+	const hash = await trackingHash(db, code);
+	const [photos, erased] = await db.batch<{ photo_key: string }>([
+		db
+			.prepare(
+				`select photo_key from reports where tracking_hash = ?1 and photo_key is not null
+				 union all
+				 select fix_photos.photo_key from fix_photos
+				 join reports on reports.id = report_id where tracking_hash = ?1`
+			)
+			.bind(hash),
+		db.prepare('delete from reports where tracking_hash = ?').bind(hash)
+	]);
+	return erased.meta.changes ? photos.results.map((row) => row.photo_key) : null;
+}
+
 export async function addSignal(
 	db: D1Database,
 	id: number,

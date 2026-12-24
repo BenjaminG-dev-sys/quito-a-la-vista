@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ReportRow from '#lib/components/ReportRow.svelte';
+	import Seo from '#lib/components/Seo.svelte';
 	import { formatDays, KINDS, VERIFICATIONS, type Kind, type Verification } from '#lib/reports.ts';
 	import type { PageProps } from './$types';
 
@@ -17,13 +18,10 @@
 			.join(', ');
 </script>
 
-<svelte:head>
-	<title>Panorama de los daños | Quito a la Vista</title>
-	<meta
-		name="description"
-		content="Cuántos daños hay en el mapa por tipo y estado, y cuáles llevan más tiempo sin arreglo."
-	/>
-</svelte:head>
+<Seo
+	title="Panorama de los daños"
+	description="Cuántos daños hay en el mapa por tipo y estado, y cuáles llevan más tiempo sin arreglo."
+/>
 
 <div class="page">
 	<div class="intro">

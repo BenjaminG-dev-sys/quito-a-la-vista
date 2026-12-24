@@ -23,6 +23,7 @@ Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y con
 - Reportar desde el celular, sin crear una cuenta, y seguir tu reporte con un enlace privado.
 - Confirmar si un daño sigue ahí o enviar una foto del arreglo.
 - Ver el historial de cada daño, con el antes y el después.
+- Borrar tu reporte cuando quieras, desde tu enlace.
 - Ver el [panorama](https://quito.integroecuador.dev/panorama): cuántos daños hay y cuáles llevan más tiempo.
 - Compartir un reporte por WhatsApp.
 - Descargar todos los datos en CSV o GeoJSON.
@@ -74,12 +75,13 @@ pnpm wrangler d1 execute DB --local --file db/reportes-prensa.sql
 pnpm wrangler d1 execute DB --local --file db/novedades-prensa.sql
 ```
 
-| Comando                       | Qué hace                                     |
-| ----------------------------- | -------------------------------------------- |
-| `pnpm lint` y `pnpm check`    | Revisan estilo, errores comunes y tipos      |
-| `pnpm test`                   | Prueba las reglas con una base D1 local      |
-| `pnpm build && pnpm test:e2e` | Prueba el recorrido completo en un navegador |
-| `pnpm licenses:check`         | Falla si una dependencia no es abierta       |
+| Comando                       | Qué hace                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------- |
+| `pnpm lint` y `pnpm check`    | Revisan estilo, errores comunes y tipos                                   |
+| `pnpm test`                   | Prueba las reglas con una base D1 local                                   |
+| `pnpm build && pnpm test:e2e` | Prueba el recorrido, la accesibilidad, una red lenta y cinco dispositivos |
+| `pnpm humo`                   | Comprueba el sitio publicado, sin escribir en él                          |
+| `pnpm licenses:check`         | Falla si una dependencia no es abierta                                    |
 
 ## Cómo funciona
 
@@ -99,16 +101,20 @@ Todo el código y sus dependencias son abiertos, sin Google Maps, Mapbox ni clav
 - Las fotos, también las del arreglo, pierden sus metadatos. Quien revisa cubre caras y placas, y la original se borra al publicar.
 - «Estoy en el lugar» y «Cerca de mí» comparan la ubicación en el dispositivo: el sitio no la recibe.
 - El enlace de seguimiento no se guarda, solo un código irreversible.
-- No hay cuentas, analítica ni publicidad. La dirección IP no se guarda.
+- Se cuentan visitas, velocidad y errores en totales por día, sin cookies ni datos de quien visita.
+- Quien reporta puede borrar su reporte y sus fotos desde su enlace.
+- No hay cuentas ni publicidad. La dirección IP no se guarda.
 
-El detalle está en [quito.integroecuador.dev/acerca](https://quito.integroecuador.dev/acerca#privacidad).
+El detalle está en [Privacidad](https://quito.integroecuador.dev/privacidad) y [Términos](https://quito.integroecuador.dev/terminos).
 
 ## Publicar tu propia copia
 
 1. Crea los recursos con `pnpm wrangler d1 create quito-a-la-vista` y `pnpm wrangler r2 bucket create quito-a-la-vista-fotos`.
 2. En `wrangler.jsonc`, cambia `database_id` y el dominio de `routes` por los tuyos.
-3. Publica con `pnpm run deploy`.
+3. Cambia la dirección en `scripts/humo.js` y publica con `pnpm run deploy`.
 4. Define la contraseña del panel con `pnpm wrangler secret put ADMIN_PASSWORD`.
+
+El respaldo, la restauración, la reversión y las alertas están en la [guía de operación](docs/OPERACION.md).
 
 Para otra ciudad, reemplaza también el límite en `src/lib/geo/`.
 

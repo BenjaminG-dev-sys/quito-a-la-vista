@@ -18,9 +18,13 @@
 		"test": "vitest run",
 		"test:e2e": "playwright test",
 		"licenses:check": "node scripts/check-licenses.js",
-		"deploy": "vite build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+		"deploy": "node scripts/publicar.js",
+		"deploy:pruebas": "node scripts/publicar.js pruebas",
+		"respaldo": "node scripts/respaldo.js",
+		"humo": "node scripts/humo.js"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
 		"@cloudflare/workers-types": "^5.20261217.1",
 		"@eslint/js": "^10.0.1",
 		"@fontsource-variable/geist-mono": "^5.3.1",
@@ -44,6 +48,7 @@
 		"typescript-eslint": "^8.77.0",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.2",
+		"web-vitals": "^6.2.3",
 		"wrangler": "^4.177.0"
 	},
 	"description": "Mapa público y abierto de daños urbanos en Quito",

@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { fail, redirect } from '@sveltejs/kit';
+import { readForm } from '#lib/server/form.ts';
 import { allow, createSession, safeEqual, SESSION_SECONDS } from '#lib/server/security.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -15,7 +16,7 @@ export const actions: Actions = {
 		if (!(await allow(env.DB, 'entrar', getClientAddress(), 5, 900))) {
 			return fail(429, { message: 'Demasiados intentos. Espera 15 minutos.' });
 		}
-		const given = String((await request.formData()).get('clave') ?? '');
+		const given = String((await readForm(request)).get('clave') ?? '');
 		if (!(await safeEqual(given, password))) {
 			return fail(400, { message: 'La contraseña no es correcta.' });
 		}

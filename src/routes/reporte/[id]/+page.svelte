@@ -5,6 +5,7 @@
 	import OnSite from '#lib/components/OnSite.svelte';
 	import PhotoInput from '#lib/components/PhotoInput.svelte';
 	import ReportMap from '#lib/components/ReportMap.svelte';
+	import Seo from '#lib/components/Seo.svelte';
 	import ShareLink from '#lib/components/ShareLink.svelte';
 	import Sign from '#lib/components/Sign.svelte';
 	import { daysOpen, formatDate, formatDays, KINDS, STATES, VERIFICATIONS } from '#lib/reports.ts';
@@ -31,20 +32,22 @@
 		return photo?.kind === 'foto' ? photo : undefined;
 	});
 	let isSendingPhoto = $state(false);
+	let photoFailed = $state(false);
 </script>
 
-<svelte:head>
-	<title>{title} | Quito a la Vista</title>
-	<meta name="description" content={summary} />
-	<meta property="og:title" content={title} />
-	<meta property="og:description" content={summary} />
-	<meta property="og:url" content={url} />
-	<meta property="og:type" content="article" />
-	<meta
-		property="og:image"
-		content="{page.url.origin}/{report.hasPhoto ? `fotos/${report.id}` : 'compartir.png'}"
-	/>
-</svelte:head>
+<Seo
+	{title}
+	description={report.description ? `${summary} ${report.description}` : summary}
+	type="article"
+	image={report.hasPhoto ? `/fotos/${report.id}` : undefined}
+	data={{
+		'@type': 'BreadcrumbList',
+		itemListElement: [
+			{ '@type': 'ListItem', position: 1, name: 'Mapa', item: `${page.url.origin}/` },
+			{ '@type': 'ListItem', position: 2, name: title, item: url }
+		]
+	}}
+/>
 
 <article class="page detail">
 	<div class="detail-main">
@@ -178,13 +181,20 @@
 							enctype="multipart/form-data"
 							{@attach enhance(() => {
 								isSendingPhoto = true;
-								return async ({ update }) => {
-									await update({ reset: false });
+								photoFailed = false;
+								return async ({ result, update }) => {
+									if (result.type === 'error') photoFailed = true;
+									else await update({ reset: false });
 									isSendingPhoto = false;
 								};
 							})}
 						>
-							<PhotoInput label="Muestra cómo quedó" error={form?.photoError} />
+							<PhotoInput
+								label="Muestra cómo quedó"
+								error={photoFailed
+									? 'No pudimos enviarla. Revisa tu conexión e intenta de nuevo.'
+									: form?.photoError}
+							/>
 							{#if !report.isApproximate}<OnSite point={report} />{/if}
 							<div class="row">
 								<button class="btn" type="submit" disabled={isSendingPhoto}>

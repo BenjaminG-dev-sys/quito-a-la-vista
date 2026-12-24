@@ -58,6 +58,9 @@ export async function allow(
 	return counted.results[0].count <= limit;
 }
 
+/** Tope de todo el sitio: guardar fotos es lo único que puede generar un cobro. */
+export const allowPhotoToday = (db: D1Database) => allow(db, 'fotos-del-dia', 'sitio', 300, 86400);
+
 export const SESSION_SECONDS = 12 * 3600;
 
 const sessionSignature = async (db: D1Database, password: string, expires: string) =>

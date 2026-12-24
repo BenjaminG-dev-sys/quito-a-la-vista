@@ -47,9 +47,12 @@
 <div class="page wide">
 	<div class="bar">
 		<h1>Panel de revisión</h1>
-		<form method="POST" action="?/salir" {@attach enhance()}>
-			<button class="btn" type="submit">Salir</button>
-		</form>
+		<div class="row">
+			<a class="btn" href="/revisar/estado">Estado del sitio</a>
+			<form method="POST" action="?/salir" {@attach enhance()}>
+				<button class="btn" type="submit">Salir</button>
+			</form>
+		</div>
 	</div>
 	<nav class="groove groove-fit" aria-label="Reportes">
 		{#each tabs as [value, label] (value)}

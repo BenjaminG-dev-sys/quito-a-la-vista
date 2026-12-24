@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import OnSite from '#lib/components/OnSite.svelte';
 	import PhotoInput from '#lib/components/PhotoInput.svelte';
 	import PlacePicker from '#lib/components/PlacePicker.svelte';
+	import Seo from '#lib/components/Seo.svelte';
 	import Sign from '#lib/components/Sign.svelte';
 	import { isInQuito } from '#lib/geo/quito.ts';
 	import { KINDS, type Kind } from '#lib/reports.ts';
@@ -17,6 +19,7 @@
 	let description = $state(initial()?.description ?? '');
 	let place = $state(initial()?.place ?? '');
 	let isSending = $state(false);
+	let hasFailed = $state(false);
 	let nearby = $state<{ id: number; place: string; meters: number }[]>([]);
 
 	const errors = $derived((form?.errors ?? {}) as Record<string, string | undefined>);
@@ -44,13 +47,10 @@
 	});
 </script>
 
-<svelte:head>
-	<title>Reportar un daño | Quito a la Vista</title>
-	<meta
-		name="description"
-		content="Reporta un daño en Quito desde tu celular, sin crear una cuenta."
-	/>
-</svelte:head>
+<Seo
+	title="Reportar un daño en Quito"
+	description="Reporta un bache, socavón, fuga de agua, luminaria o contenedor dañado desde tu celular, sin crear una cuenta."
+/>
 
 <form
 	class="page form"
@@ -59,9 +59,13 @@
 	novalidate
 	{@attach enhance(() => {
 		isSending = true;
-		return async ({ update }) => {
-			await update({ reset: false });
+		hasFailed = false;
+		return async ({ result, update }) => {
+			// Sin esto, una falla de red cambia de página y se pierde lo escrito.
+			if (result.type === 'error') hasFailed = true;
+			else await update({ reset: false });
 			isSending = false;
+			await tick();
 			document.querySelector<HTMLElement>('.error')?.scrollIntoView({ block: 'center' });
 		};
 	})}
@@ -134,6 +138,14 @@
 		<button type="submit" class="btn btn-ink" disabled={isSending}>
 			{isSending ? 'Enviando…' : 'Enviar reporte'}
 		</button>
-		<p class="help">Este sitio no es del Municipio y no le envía tu reporte.</p>
+		{#if hasFailed}
+			<p class="error" role="alert">
+				No pudimos enviarlo. Lo que escribiste sigue aquí: revisa tu conexión e intenta de nuevo.
+			</p>
+		{/if}
+		<p class="help">
+			Este sitio no es del Municipio y no le envía tu reporte. Al enviarlo aceptas los
+			<a href="/terminos">términos</a> y la <a href="/privacidad">privacidad</a>.
+		</p>
 	</div>
 </form>
