@@ -6,7 +6,8 @@ import { storePhoto } from '#lib/server/photos.ts';
 import { findNearby, getForReview, publish, reject } from '#lib/server/reports.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
+	if (!locals.isReviewer) redirect(303, '/revisar/entrar');
 	const report = await getForReview(env.DB, Number(params.id));
 	if (!report) error(404, 'Este reporte no existe.');
 	if (report.status !== 'pendiente') redirect(303, '/revisar');

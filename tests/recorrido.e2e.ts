@@ -233,10 +233,14 @@ test('el panorama enlaza cada tipo con el mapa', async ({ page }) => {
 });
 
 test('el panel está cerrado sin contraseña', async ({ request }) => {
-	for (const path of ['/revisar', '/revisar/1', '/revisar/1/foto']) {
+	const closed = ['/revisar', '/revisar/1', '/revisar/1/foto'];
+	// %72 es la letra r: abre la misma ruta.
+	for (const path of [...closed, '/%72evisar', '/%72evisar/1', '/%72evisar/estado']) {
 		const response = await request.get(path, { maxRedirects: 0 });
 		expect(response.status(), path).toBe(303);
 	}
+	const data = await request.get('/%72evisar/__data.json');
+	expect(await data.json()).toMatchObject({ type: 'redirect', location: '/revisar/entrar' });
 	const origin = { origin: 'http://localhost:4180' };
 	const change = await request.post('/revisar?/cambiar', {
 		form: { id: '1', accion: 'ocultar' },

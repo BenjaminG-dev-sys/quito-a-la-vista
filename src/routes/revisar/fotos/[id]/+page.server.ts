@@ -5,7 +5,8 @@ import { storePhoto } from '#lib/server/photos.ts';
 import { deleteFixPhoto, getFixPhoto, publishFixPhoto } from '#lib/server/repairs.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params }) => {
+export const load: PageServerLoad = async ({ params, locals }) => {
+	if (!locals.isReviewer) redirect(303, '/revisar/entrar');
 	const photo = await getFixPhoto(env.DB, Number(params.id));
 	if (!photo) error(404, 'Esta foto no existe.');
 	if (photo.publishedAt) redirect(303, '/revisar?ver=fotos');

@@ -20,6 +20,7 @@ const pages = [
 	// Lo privado debe seguir cerrado.
 	['/revisar', 303],
 	['/revisar/estado', 303],
+	['/%72evisar', 303],
 	['/revisar/1/foto', 303]
 ];
 

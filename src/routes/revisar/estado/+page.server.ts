@@ -1,10 +1,13 @@
 import { env } from 'cloudflare:workers';
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { readForm } from '#lib/server/form.ts';
 import { getStatus, resolveError } from '#lib/server/monitor.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = () => getStatus(env.DB);
+export const load: PageServerLoad = ({ locals }) => {
+	if (!locals.isReviewer) redirect(303, '/revisar/entrar');
+	return getStatus(env.DB);
+};
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {

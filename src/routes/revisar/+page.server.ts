@@ -12,7 +12,8 @@ const TABS = {
 	fotos: []
 } satisfies Record<string, Status[]>;
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ url, locals }) => {
+	if (!locals.isReviewer) redirect(303, '/revisar/entrar');
 	const requested = url.searchParams.get('ver') ?? '';
 	const tab = Object.hasOwn(TABS, requested) ? (requested as keyof typeof TABS) : 'pendientes';
 	return {

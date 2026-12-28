@@ -7,6 +7,8 @@ const HALF_YEAR = 180 * 86400;
 
 export const handle: Handle = async ({ event, resolve }) => {
 	const { url, request } = event;
+	// SvelteKit decodifica la dirección al elegir la ruta: /%72evisar también es /revisar.
+	const route = event.route.id ?? url.pathname;
 	// Solo detrás de Cloudflare: en la computadora no hay certificado.
 	if (url.protocol === 'http:' && request.headers.has('cf-ray')) {
 		return new Response(null, {
@@ -15,7 +17,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		});
 	}
 
-	if (/^\/(api|datos)\//.test(url.pathname)) {
+	if (/^\/(api|datos)\//.test(route)) {
 		const { success } = await env.LIMIT.limit({ key: event.getClientAddress() });
 		if (!success) {
 			return new Response('Demasiadas consultas. Espera un minuto.', {
@@ -25,11 +27,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
-	const isAdminPath = /^\/revisar(\/|$)/.test(url.pathname);
+	const isAdminPath = /^\/revisar(\/|$)/.test(route);
 	event.locals.isReviewer =
 		isAdminPath && (await isValidSession(env.DB, env.ADMIN_PASSWORD, event.cookies.get('sesion')));
 
-	if (isAdminPath && !event.locals.isReviewer && url.pathname !== '/revisar/entrar') {
+	if (isAdminPath && !event.locals.isReviewer && route !== '/revisar/entrar') {
 		return new Response(null, {
 			status: 303,
 			headers: { location: '/revisar/entrar', 'cache-control': 'no-store' }
@@ -43,7 +45,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (url.protocol === 'https:') {
 		response.headers.set('strict-transport-security', `max-age=${HALF_YEAR}`);
 	}
-	const isTracking = url.pathname.startsWith('/seguimiento/');
+	const isTracking = route.startsWith('/seguimiento/');
 	// El enlace es la llave: no debe llegar a otros sitios ni a los buscadores.
 	if (isTracking) response.headers.set('referrer-policy', 'no-referrer');
 	if (isAdminPath || isTracking) response.headers.set('cache-control', 'no-store');
