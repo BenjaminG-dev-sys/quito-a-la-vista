@@ -14,7 +14,7 @@ Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y con
 
 </div>
 
-![Mapa de Quito con los daños marcados, junto a la lista de reportes](docs/portada.png)
+![Mapa de Quito con los daños marcados, junto a la lista de reportes y problemas](docs/portada.png)
 
 ## Qué puedes hacer
 
