@@ -6,7 +6,7 @@
 
 Mapa público y abierto de baches, socavones, fugas de agua,<br>luminarias y contenedores dañados en Quito.
 
-**[Abrir el mapa](https://quito.integroecuador.dev)** &nbsp;|&nbsp; [Reportar un daño](https://quito.integroecuador.dev/reportar) &nbsp;|&nbsp; [Descargar los datos](https://quito.integroecuador.dev/datos/reportes.csv)
+**[Abrir el mapa](https://quito.integroecuador.dev)** &nbsp;|&nbsp; [Reportar un daño o Problema](https://quito.integroecuador.dev/reportar) &nbsp;|&nbsp; [Descargar los datos](https://quito.integroecuador.dev/datos/reportes.csv)
 
 [![CI](https://github.com/BenjaminG-dev-sys/quito-a-la-vista/actions/workflows/ci.yml/badge.svg)](https://github.com/BenjaminG-dev-sys/quito-a-la-vista/actions/workflows/ci.yml)
 [![Licencia: AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-1f1714)](LICENSE)
