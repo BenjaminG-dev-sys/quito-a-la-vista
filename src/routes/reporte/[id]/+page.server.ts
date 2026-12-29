@@ -33,12 +33,15 @@ export const actions: Actions = {
 		}
 		const id = Number(params.id);
 		const voter = await ensureVoter(env.DB, cookies, id);
-		// Cambiar la respuesta propia no suma. Borrar las cookies para sumar otra tiene un límite.
+		// Cambiar la respuesta propia no suma. Con dos personas un daño queda confirmado: una sola no debe
+		// lograrlo borrando sus cookies, aunque así dos vecinos con el mismo wifi no sumen el mismo día.
 		if (
 			!(await getSignal(env.DB, id, voter)) &&
-			!(await allow(env.DB, `senal-${id}`, getClientAddress(), 3, 86400))
+			!(await allow(env.DB, `senal-${id}`, getClientAddress(), 1, 86400))
 		) {
-			return fail(429, { message: 'Ya hay varias respuestas desde tu conexión para este daño.' });
+			return fail(429, {
+				message: 'Hoy ya se respondió desde tu conexión para este daño. Intenta mañana.'
+			});
 		}
 		if (!(await addSignal(env.DB, id, voter, kind, form.get('en_lugar') === 'si'))) {
 			return fail(409, { message: 'Este reporte ya no recibe respuestas.' });

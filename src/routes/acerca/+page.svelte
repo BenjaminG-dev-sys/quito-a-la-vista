@@ -59,7 +59,10 @@
 
 	<h2 id="verificacion">Cómo se verifica un daño</h2>
 	<ul>
-		<li><strong>Confirmado por vecinos:</strong> dos o más personas dijeron que sigue ahí.</li>
+		<li>
+			<strong>Confirmado por vecinos:</strong> dos o más personas dijeron que sigue ahí. Contamos una
+			respuesta nueva por conexión al día.
+		</li>
 		<li><strong>Informado por la prensa:</strong> tiene el enlace a una nota.</li>
 		<li><strong>Revisado:</strong> una persona lo aprobó, pero nadie más lo ha confirmado.</li>
 	</ul>

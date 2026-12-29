@@ -124,15 +124,21 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await expect(page.getByRole('heading', { name: 'Bache o hueco' })).toBeVisible();
 	await page.context().setOffline(false);
 
-	// Desde la misma conexión entran tres personas; la cuarta ya no.
-	for (const accepted of [true, true, false]) {
-		const context = await browser.newContext();
+	// Otra persona en la misma conexión no suma; desde otra conexión, sí.
+	for (const accepted of [false, true]) {
+		const context = await browser.newContext({
+			extraHTTPHeaders: accepted ? { 'CF-Connecting-IP': '203.0.113.7' } : {}
+		});
 		const neighbor = await context.newPage();
 		await neighbor.goto('/reporte/1');
 		await neighbor.getByRole('button', { name: 'Yo también lo vi' }).click();
 		await expect(
-			neighbor.getByText(accepted ? 'Dijiste que sigue ahí.' : 'Ya hay varias respuestas')
+			neighbor.getByText(
+				accepted ? 'Dijiste que sigue ahí.' : 'Hoy ya se respondió desde tu conexión'
+			)
 		).toBeVisible();
+		await neighbor.reload();
+		await expect(neighbor.getByText('Confirmado por vecinos')).toHaveCount(accepted ? 1 : 0);
 		await context.close();
 	}
 	await page.reload();
@@ -169,7 +175,7 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await expect(page.locator('.history li')).toHaveText([
 		/Una persona lo reportó/,
 		/Se publicó en el mapa/,
-		/2 personas confirmaron que seguía ahí/,
+		/Una persona confirmó que seguía ahí/,
 		/Se registró el arreglo/,
 		/Llegó una foto del arreglo/
 	]);
