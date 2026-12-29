@@ -26,10 +26,33 @@ const open = new Set([
  * @param {string} expression
  */
 export function isOpen(expression) {
-	return expression
-		.replace(/[()]/g, '')
-		.split(' OR ')
-		.some((option) => option.split(' AND ').every((license) => open.has(license.trim())));
+	const tokens = expression.match(/[()]|[^\s()]+/g) ?? [];
+	let i = 0;
+	/** @returns {boolean} */
+	const term = () => {
+		if (tokens[i] !== '(') return open.has(tokens[i++]);
+		i++;
+		const value = either();
+		i++;
+		return value;
+	};
+	const all = () => {
+		let value = term();
+		while (tokens[i] === 'AND') {
+			i++;
+			value = term() && value;
+		}
+		return value;
+	};
+	const either = () => {
+		let value = all();
+		while (tokens[i] === 'OR') {
+			i++;
+			value = all() || value;
+		}
+		return value;
+	};
+	return either() && i === tokens.length;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

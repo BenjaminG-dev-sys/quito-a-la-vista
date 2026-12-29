@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { error, fail } from '@sveltejs/kit';
 import { readForm } from '#lib/server/form.ts';
-import { hasPhoto, storePhoto } from '#lib/server/photos.ts';
+import { storePhoto } from '#lib/server/photos.ts';
 import { addFixPhoto, getHistory } from '#lib/server/repairs.ts';
 import { addSignal, getPublic, getSignal } from '#lib/server/reports.ts';
 import { allow, allowPhotoToday } from '#lib/server/security.ts';
@@ -55,11 +55,14 @@ export const actions: Actions = {
 		) {
 			return fail(429, { photoError: 'Ya llegaron varias fotos desde tu conexión.' });
 		}
-		if (hasPhoto(form) && !(await allowPhotoToday(env.DB))) {
-			return fail(429, { photoError: 'Hoy ya no podemos recibir más fotos. Intenta mañana.' });
+		const photo = await storePhoto(env.PHOTOS, form.get('foto'), 'pendientes', () =>
+			allowPhotoToday(env.DB)
+		);
+		if (photo.error !== undefined) {
+			return photo.isFull
+				? fail(429, { photoError: `${photo.error} Intenta mañana.` })
+				: fail(400, { photoError: photo.error });
 		}
-		const photo = await storePhoto(env.PHOTOS, form.get('foto'), 'pendientes');
-		if (photo.error !== undefined) return fail(400, { photoError: photo.error });
 		if (!photo.key) return fail(400, { photoError: 'Elige una foto.' });
 		if (!(await addFixPhoto(env.DB, id, photo.key, form.get('en_lugar') === 'si'))) {
 			await env.PHOTOS.delete(photo.key);

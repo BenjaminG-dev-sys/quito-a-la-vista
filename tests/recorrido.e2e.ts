@@ -65,6 +65,25 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await reviewer.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.7, { steps: 4 });
 	await reviewer.mouse.up();
 	await expect(reviewer.getByRole('button', { name: 'Deshacer' })).toBeEnabled();
+	// Mientras se dibuja, la copia anterior ya no se puede publicar.
+	const publish = reviewer.getByRole('button', { name: 'Publicar' });
+	await expect(publish).toBeEnabled();
+	await reviewer.mouse.move(box.x + 5, box.y + 5);
+	await reviewer.mouse.down();
+	await expect(publish).toBeDisabled();
+	await reviewer.mouse.up();
+	await expect(publish).toBeEnabled();
+
+	// Una sesión vencida o un corte no borran lo editado.
+	await reviewer.getByLabel('Calle o referencia').fill('Calle de la prueba, editada');
+	await reviewer.getByLabel('No se ven caras ni placas').check();
+	const cookies = await reviewer.context().cookies();
+	await reviewer.context().clearCookies();
+	await publish.click();
+	await expect(reviewer.getByRole('alert')).toContainText('No se guardó');
+	await expect(reviewer.getByLabel('Calle o referencia')).toHaveValue(/editada/);
+	await reviewer.context().addCookies(cookies);
+	await reviewer.getByLabel('No se ven caras ni placas').uncheck();
 
 	await reviewer.getByRole('button', { name: 'Publicar' }).click();
 	await expect(reviewer.getByRole('alert')).toContainText('no se ven caras ni placas');
@@ -96,6 +115,14 @@ test('reportar, revisar, publicar, confirmar y arreglar', async ({ page, browser
 	await page.getByRole('button', { name: 'Yo también lo vi' }).click();
 	await expect(page.getByText('Dijiste que sigue ahí.')).toBeVisible();
 	await expect(page.getByText('1 desde el lugar')).toBeVisible();
+	await expect(page.getByLabel('Estoy en el lugar ahora').first()).toBeChecked();
+	await expect(page.getByText('Tu ubicación no coincide')).toHaveCount(0);
+
+	await page.context().setOffline(true);
+	await page.getByRole('button', { name: 'Yo también lo vi' }).click();
+	await expect(page.getByText('No pudimos enviar tu respuesta.')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Bache o hueco' })).toBeVisible();
+	await page.context().setOffline(false);
 
 	// Desde la misma conexión entran tres personas; la cuarta ya no.
 	for (const accepted of [true, true, false]) {

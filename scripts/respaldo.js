@@ -51,8 +51,9 @@ try {
 	wrangler('d1', 'execute', 'DB', ...local, '--yes', '--file', file);
 	const after = query(countSql, ...local)[0];
 	if (JSON.stringify(before) !== JSON.stringify(after)) {
-		console.error('La copia no coincide con la base. Vuelve a intentar.', { before, after });
-		process.exit(1);
+		console.error('La copia no coincide con la base.', { before, after });
+		// Con process.exit no se ejecutaría finally y la copia privada quedaría en el disco.
+		throw new Error(`No uses ${folder}: bórrala y vuelve a intentar.`);
 	}
 	// La vista pública también debe funcionar en la copia.
 	query('select * from public_reports limit 1', ...local);

@@ -8,3 +8,9 @@ export async function readForm(request: Request) {
 		error(400, 'No pudimos leer el formulario.');
 	}
 }
+
+/** El navegador envía cada salto de línea como dos caracteres, pero el contador muestra uno. */
+export const readText = (form: FormData, name: string) =>
+	String(form.get(name) ?? '')
+		.replace(/\r\n?/g, '\n')
+		.trim();

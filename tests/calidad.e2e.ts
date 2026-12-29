@@ -96,7 +96,7 @@ test('toda ruta del panel exige la contraseña', async ({ request, baseURL }) =>
 test('solo se puede escribir sin contraseña donde está previsto', () => {
 	const writable = routeFiles
 		.filter((file) =>
-			/\b(actions: Actions|function (POST|PUT|PATCH|DELETE))\b/.test(
+			/\b(actions\b|(function|const) (POST|PUT|PATCH|DELETE|fallback)\b)/.test(
 				readFileSync(`src/routes/${file}`, 'utf8')
 			)
 		)
@@ -150,6 +150,23 @@ test('si el mapa no puede abrir, se ofrecen las coordenadas', async ({ page }) =
 	});
 	await page.goto('/reportar');
 	await expect(page.getByLabel('Latitud')).toBeVisible();
+});
+
+test('si el servidor de mapas falla, se ofrecen las coordenadas', async ({ page }) => {
+	await page.route(/openfreemap/, (route) => route.abort());
+	await page.goto('/reportar');
+	await expect(page.getByLabel('Latitud')).toBeVisible();
+});
+
+test('mover el mapa después de escribir las coordenadas no las cambia por otras', async ({
+	page
+}) => {
+	await fillReport(page, 'Coordenadas escritas');
+	const zoomOut = page.getByRole('button', { name: 'Alejar' });
+	await zoomOut.click();
+	await page.waitForTimeout(800);
+	await expect(page.getByLabel('Latitud')).toHaveValue(/^-0\.2201/);
+	await expect(page.getByLabel('Longitud')).toHaveValue(/^-78\.5123/);
 });
 
 test('quien reportó puede borrar su reporte', async ({ page }) => {

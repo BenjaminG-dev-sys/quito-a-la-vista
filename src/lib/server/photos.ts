@@ -60,24 +60,22 @@ function concat(parts: Uint8Array[]) {
 	return output;
 }
 
-export const hasPhoto = (form: FormData) => {
-	const file = form.get('foto');
-	return file instanceof File && file.size > 0;
-};
-
 export type PhotoResult =
-	{ key: string | null; error?: undefined } | { key?: undefined; error: string };
+	{ key: string | null; error?: undefined } | { key?: undefined; error: string; isFull?: boolean };
 
 export async function storePhoto(
 	bucket: R2Bucket,
 	file: FormDataEntryValue | null,
-	folder: 'pendientes' | 'publicas'
+	folder: 'pendientes' | 'publicas',
+	/** Se consulta solo con una foto válida: un archivo dañado no debe gastar el cupo. */
+	hasRoom: () => Promise<boolean> = async () => true
 ): Promise<PhotoResult> {
 	if (!(file instanceof File) || file.size === 0) return { key: null };
 	if (file.size > MAX_PHOTO_BYTES)
 		return { error: 'La foto pesa más de 8 MB. Elige una más liviana.' };
 	const clean = cleanJpeg(new Uint8Array(await file.arrayBuffer()));
 	if (!clean) return { error: 'No pudimos leer la foto. Usa una imagen JPG.' };
+	if (!(await hasRoom())) return { error: 'Hoy ya no podemos recibir más fotos.', isFull: true };
 	const key = `${folder}/${crypto.randomUUID()}.jpg`;
 	await bucket.put(key, clean, { httpMetadata: { contentType: 'image/jpeg' } });
 	return { key };

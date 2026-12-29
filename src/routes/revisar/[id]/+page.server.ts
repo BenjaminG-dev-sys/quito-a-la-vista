@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { readForm } from '#lib/server/form.ts';
+import { readForm, readText } from '#lib/server/form.ts';
 import { isKind, isRejectReason } from '#lib/reports.ts';
 import { storePhoto } from '#lib/server/photos.ts';
 import { findNearby, getForReview, publish, reject } from '#lib/server/reports.ts';
@@ -28,8 +28,8 @@ export const actions: Actions = {
 
 		const form = await readForm(request);
 		const kind = form.get('tipo');
-		const place = String(form.get('lugar') ?? '').trim();
-		const description = String(form.get('descripcion') ?? '').trim();
+		const place = readText(form, 'lugar');
+		const description = readText(form, 'descripcion');
 		if (!isKind(kind) || place.length > 120 || description.length > 500) {
 			return fail(400, { message: 'Revisa el tipo y el largo de los textos.' });
 		}
@@ -59,10 +59,13 @@ export const actions: Actions = {
 		const reason = (await readForm(request)).get('motivo');
 		if (!isRejectReason(reason)) return fail(400, { message: 'Elige el motivo del rechazo.' });
 		const report = await getForReview(env.DB, id);
-		if (!report || !(await reject(env.DB, id, reason))) {
+		if (report?.status !== 'pendiente')
+			return fail(409, { message: 'Este reporte ya fue revisado.' });
+		// Primero el archivo: si el almacén falla, el reporte sigue pendiente y se puede reintentar.
+		if (report.photo_key) await env.PHOTOS.delete(report.photo_key);
+		if (!(await reject(env.DB, id, reason))) {
 			return fail(409, { message: 'Este reporte ya fue revisado.' });
 		}
-		if (report.photo_key) await env.PHOTOS.delete(report.photo_key);
 		redirect(303, '/revisar');
 	}
 };

@@ -7,11 +7,13 @@ import {
 	createReport,
 	eraseByTracking,
 	findNearby,
+	getForReview,
 	getPublic,
 	getTracking,
 	listForReview,
 	listPublic,
 	parseReport,
+	photosByTracking,
 	publicPhotoKey,
 	publish,
 	reject,
@@ -33,7 +35,7 @@ import {
 	publishFixPhoto
 } from './repairs.ts';
 import { countRecentFailures, getStatus, recordError, recordMeasure } from './monitor.ts';
-import { allow, createSession, isValidSession } from './security.ts';
+import { allow, createSession, isValidSession, network } from './security.ts';
 
 let platform: Awaited<ReturnType<typeof getPlatformProxy<Cloudflare.Env>>>;
 let db: D1Database;
@@ -71,6 +73,18 @@ async function published(overrides: Partial<NewReport> = {}, photoKey: string | 
 	expect(await publish(db, id, { ...report, ...overrides }, photoKey)).toBe(true);
 	return id;
 }
+
+/** Reportes publicados, del más antiguo al más nuevo. */
+const insertMany = (total: number) =>
+	db
+		.prepare(
+			`with recursive n(i) as (select 1 union all select i + 1 from n where i < ?)
+			 insert into reports (kind, status, lat, lng, place, published_at, created_at)
+			 select 'bache', 'publicado', -0.1 - (i % 1000) * 0.0001, -78.5, 'lugar ' || i, unixepoch(), 1700000000 + i
+			 from n`
+		)
+		.bind(total)
+		.run();
 
 describe('privacidad', () => {
 	test('un reporte pendiente no aparece por ningún camino público', async () => {
@@ -139,6 +153,30 @@ describe('ciclo de un reporte', () => {
 		await addSignal(db, id, 'a', 'arreglado');
 		expect((await getPublic(db, id))?.confirmations).toBe(1);
 	});
+
+	test('repetir la respuesta desde casa conserva la que se dio en el lugar', async () => {
+		const id = await published();
+		const onSite = async () => (await getPublic(db, id))?.onSiteConfirmations;
+		await addSignal(db, id, 'a', 'sigue', true);
+		await addSignal(db, id, 'a', 'sigue', false);
+		expect(await onSite()).toBe(1);
+		await addSignal(db, id, 'a', 'arreglado', false);
+		await addSignal(db, id, 'a', 'sigue', false);
+		expect(await onSite()).toBe(0);
+	});
+
+	test('al reabrir, las respuestas del arreglo anterior ya no cuentan', async () => {
+		const id = await published();
+		const signals = async () => (await getForReview(db, id))?.fixed_signals;
+		for (const voter of ['a', 'b']) await addSignal(db, id, voter, 'arreglado');
+		expect(await signals()).toBe(2);
+		await db.prepare('update signals set created_at = created_at - 100').run();
+		await transition(db, id, 'arreglar');
+		await transition(db, id, 'reabrir');
+		expect(await signals()).toBe(0);
+		await addSignal(db, id, 'c', 'arreglado');
+		expect(await signals()).toBe(1);
+	});
 });
 
 describe('verificación', () => {
@@ -177,6 +215,22 @@ describe('verificación', () => {
 		const list = await listForReview(db, ['pendiente']);
 		expect(list.map(({ id }) => id)).toEqual([strong, plain]);
 		expect(list[0]).toMatchObject({ on_site: 1, nearby: 1 });
+	});
+
+	test('el panel y la ficha miden la cercanía igual', async () => {
+		await published();
+		// 79 metros en diagonal: cabe en un cuadrado de 60, pero no en el círculo.
+		const far = { lat: report.lat + 0.0005, lng: report.lng + 0.0005 };
+		const { id } = await createReport(db, { ...report, ...far }, null);
+		expect((await getForReview(db, id))?.nearby).toBe(0);
+		expect(await findNearby(db, 'bache', far.lat, far.lng)).toEqual([]);
+	});
+
+	test('con más de 200 publicados, el panel muestra los últimos', async () => {
+		await insertMany(205);
+		const list = await listForReview(db, ['publicado']);
+		expect(list).toHaveLength(200);
+		expect(list[0].place).toBe('lugar 205');
 	});
 });
 
@@ -313,6 +367,8 @@ test('quien tiene el enlace borra su reporte, con todas sus fotos', async () => 
 	await addSignal(db, id, 'v', 'sigue');
 	await addFixPhoto(db, id, 'pendientes/f.jpg', false);
 
+	expect((await photosByTracking(db, code)).sort()).toEqual(['pendientes/f.jpg', 'publicas/a.jpg']);
+	expect(await photosByTracking(db, crypto.randomUUID())).toEqual([]);
 	expect(await eraseByTracking(db, crypto.randomUUID())).toBeNull();
 	expect((await eraseByTracking(db, code))?.sort()).toEqual(['pendientes/f.jpg', 'publicas/a.jpg']);
 	expect(await eraseByTracking(db, code)).toBeNull();
@@ -393,6 +449,14 @@ test('el panorama cuenta todo y da el tiempo de arreglo solo con cinco', async (
 	expect(summary.oldest).toHaveLength(2);
 });
 
+test('las descargas y el panorama incluyen todos los reportes', async () => {
+	await insertMany(5001);
+	const reports = await listPublic(db);
+	expect(reports).toHaveLength(5001);
+	expect(summarize(reports).oldest[0].place).toBe('lugar 1');
+	expect(await listPublic(db, { search: 'lugar 1' })).not.toHaveLength(0);
+}, 30_000);
+
 test('filtra por tipo y estado', async () => {
 	const pothole = await published();
 	const leak = await published({ kind: 'fuga_agua' });
@@ -429,6 +493,14 @@ describe('formulario', () => {
 		});
 	});
 
+	test('un salto de línea cuenta como un carácter, igual que en la pantalla', () => {
+		const lines = Array(10).fill('x'.repeat(49));
+		expect(form({ descripcion: `${lines.join('\r\n')}y` }).report?.description).toBe(
+			`${lines.join('\n')}y`
+		);
+		expect(form({ descripcion: `${lines.join('\r\n')}yy` }).errors).toHaveProperty('description');
+	});
+
 	test.each([
 		['tipo desconocido', { tipo: 'otro' }, 'kind'],
 		['sin punto', { lat: '' }, 'lat'],
@@ -454,6 +526,16 @@ describe('seguridad', () => {
 		expect(await attempt('1.1.1.1', 660)).toBe(true);
 		const { results } = await db.prepare('select key from attempts').all<{ key: string }>();
 		expect(results.every(({ key }) => /^[0-9a-f]{64}$/.test(key))).toBe(true);
+	});
+
+	test('en IPv6 cuenta la red, porque una conexión puede cambiar de dirección', async () => {
+		const attempt = (address: string) => allow(db, 'x', address, 2, 60, 600);
+		expect(await attempt('2001:db8:1:2::1')).toBe(true);
+		expect(await attempt('2001:DB8:1:2:aaaa:bbbb:cccc:dddd')).toBe(true);
+		expect(await attempt('2001:0db8:0001:0002::ffff')).toBe(false);
+		expect(await attempt('2001:db8:1:3::1')).toBe(true);
+		expect(network('::ffff:1.2.3.4')).toBe('1.2.3.4');
+		expect(network('::1')).toBe('0:0:0:0');
 	});
 
 	test('la sesión vence, no se puede alterar y cae al cambiar la contraseña', async () => {
@@ -505,4 +587,9 @@ test('los reportes de prensa están en Quito, citan su nota y no se repiten', as
 		expect(report.state, report.place).toBe('arreglado');
 		expect(report.fixedAt, report.place).toBeGreaterThanOrEqual(report.createdAt);
 	}
+
+	const [reopened] = fixed;
+	await transition(db, reopened.id, 'reabrir');
+	await db.prepare(text).run();
+	expect((await getPublic(db, reopened.id))?.state, 'un arreglo que no duró').not.toBe('arreglado');
 });

@@ -15,4 +15,9 @@ update reports set
 from novedades
 where reports.source_url = novedades.source_url
 	and reports.place = novedades.place
-	and reports.status = 'publicado';
+	and reports.status = 'publicado'
+	-- Si ese mismo arreglo no duró y se reabrió, repetir la carga no debe cerrarlo otra vez.
+	and not exists (
+		select 1 from reopenings
+		where reopenings.report_id = reports.id and reopenings.fix_source_url = novedades.fix_url
+	);

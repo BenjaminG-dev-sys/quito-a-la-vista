@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { cleanJpeg } from './photos.ts';
+import { cleanJpeg, storePhoto } from './photos.ts';
 
 const segment = (marker: number, text: string) => {
 	const body = new TextEncoder().encode(text);
@@ -37,3 +37,22 @@ test.each([
 	['sin imagen', [...START, ...END]],
 	['largo falso', [...START, 0xff, 0xe1, 0xff, 0xff, 1]]
 ])('rechaza un archivo %s', (_, bytes) => expect(clean(bytes)).toBeNull());
+
+test('un archivo que no es una foto no gasta el cupo del día', async () => {
+	let used = 0;
+	let isOpen = true;
+	const saved: string[] = [];
+	const bucket = { put: async (key: string) => saved.push(key) } as unknown as R2Bucket;
+	const store = (bytes: number[]) =>
+		storePhoto(bucket, new File([new Uint8Array(bytes)], 'x.jpg'), 'pendientes', async () => {
+			used++;
+			return isOpen;
+		});
+	expect((await store([1, 2, 3])).error).toContain('No pudimos leer');
+	expect(used).toBe(0);
+	expect((await store([...START, ...FRAME, ...SCAN, ...END])).key).toMatch(/^pendientes\//);
+	expect(used).toBe(1);
+	isOpen = false;
+	expect(await store([...START, ...FRAME, ...SCAN, ...END])).toMatchObject({ isFull: true });
+	expect(saved).toHaveLength(1);
+});

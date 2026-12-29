@@ -37,8 +37,11 @@ export const actions: Actions = {
 	},
 	borrar: async ({ params, locals }) => {
 		if (!locals.isReviewer) error(403, 'Entra al panel para continuar.');
-		const key = await deleteFixPhoto(env.DB, Number(params.id));
-		if (key) await env.PHOTOS.delete(key);
+		const id = Number(params.id);
+		const item = await getFixPhoto(env.DB, id);
+		// Primero el archivo: si el almacén falla, la foto sigue en la lista y se puede reintentar.
+		if (item) await env.PHOTOS.delete(item.photoKey);
+		await deleteFixPhoto(env.DB, id);
 		redirect(303, '/revisar?ver=fotos');
 	}
 };

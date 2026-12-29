@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import ReportMap from '#lib/components/ReportMap.svelte';
 	import ReportRow from '#lib/components/ReportRow.svelte';
@@ -26,6 +27,18 @@
 		isMounted = true;
 	});
 	let nearMessage = $state('');
+
+	// En pantallas anchas se desplaza el panel, no la página: SvelteKit no lo mueve ni lo recuerda.
+	let panel: HTMLElement;
+	export const snapshot = {
+		capture: () => panel.scrollTop,
+		restore: (top: number) => (panel.scrollTop = top)
+	};
+	afterNavigate(({ from, to, type }) => {
+		nearMessage = '';
+		const pageOf = (target: typeof to) => target?.url.searchParams.get('pagina') ?? null;
+		if (type === 'link' && pageOf(from) !== pageOf(to)) panel.scrollTop = 0;
+	});
 
 	async function toggleNear() {
 		nearMessage = '';
@@ -113,7 +126,7 @@
 <div class="explore">
 	<ReportMap points={data.points} label="Mapa de daños reportados. La lista contiene lo mismo." />
 
-	<div class="panel">
+	<div class="panel" bind:this={panel}>
 		<h1>Daños en las calles de Quito</h1>
 
 		<form class="search" action="/" role="search" data-sveltekit-reset="false">

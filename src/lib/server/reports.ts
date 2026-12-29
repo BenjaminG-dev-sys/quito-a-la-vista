@@ -11,6 +11,7 @@ import {
 	type State,
 	type Verification
 } from '#lib/reports.ts';
+import { readText } from './form.ts';
 import { getSecret, sign } from './security.ts';
 
 export type Status = 'pendiente' | 'publicado' | 'arreglado' | 'rechazado' | 'oculto';
@@ -90,7 +91,7 @@ export async function listPublic(
 			`select * from public_reports
 			 where (?1 is null or kind = ?1)
 			   and (?2 = 'todos' or (state = 'arreglado') = (?2 = 'arreglados'))
-			 order by created_at desc, id desc limit 5000`
+			 order by created_at desc, id desc`
 		)
 		.bind(filter.kind ?? null, filter.state ?? 'todos')
 		.all<PublicRow>();
@@ -150,7 +151,7 @@ export interface NewReport {
 }
 
 export function parseReport(form: FormData) {
-	const text = (name: string) => String(form.get(name) ?? '').trim();
+	const text = (name: string) => readText(form, name);
 	const values = {
 		kind: text('tipo'),
 		lat: text('lat'),
@@ -226,6 +227,20 @@ export async function getTracking(db: D1Database, code: string) {
 		}>();
 }
 
+const PHOTOS_BY_TRACKING = `select photo_key from reports
+	where tracking_hash = ?1 and photo_key is not null
+	union all
+	select fix_photos.photo_key from fix_photos
+	join reports on reports.id = report_id where tracking_hash = ?1`;
+
+export async function photosByTracking(db: D1Database, code: string) {
+	const { results } = await db
+		.prepare(PHOTOS_BY_TRACKING)
+		.bind(await trackingHash(db, code))
+		.all<{ photo_key: string }>();
+	return results.map((row) => row.photo_key);
+}
+
 /**
  * Borra el reporte de quien tiene su enlace, con sus respuestas e historial.
  * Devuelve las fotos que también hay que eliminar, o null si el enlace no existe.
@@ -233,14 +248,7 @@ export async function getTracking(db: D1Database, code: string) {
 export async function eraseByTracking(db: D1Database, code: string) {
 	const hash = await trackingHash(db, code);
 	const [photos, erased] = await db.batch<{ photo_key: string }>([
-		db
-			.prepare(
-				`select photo_key from reports where tracking_hash = ?1 and photo_key is not null
-				 union all
-				 select fix_photos.photo_key from fix_photos
-				 join reports on reports.id = report_id where tracking_hash = ?1`
-			)
-			.bind(hash),
+		db.prepare(PHOTOS_BY_TRACKING).bind(hash),
 		db.prepare('delete from reports where tracking_hash = ?').bind(hash)
 	]);
 	return erased.meta.changes ? photos.results.map((row) => row.photo_key) : null;
@@ -258,7 +266,12 @@ export async function addSignal(
 			`insert into signals (report_id, voter, kind, on_site)
 			 select id, ?2, ?3, ?4 from public_reports where id = ?1 and state <> 'arreglado'
 			 on conflict (report_id, voter) do update set
-				kind = excluded.kind, on_site = excluded.on_site, created_at = unixepoch()`
+				kind = excluded.kind,
+				-- Repetir la misma respuesta desde casa no borra que antes se dio en el lugar.
+				on_site = iif(
+					signals.kind = excluded.kind, max(signals.on_site, excluded.on_site), excluded.on_site
+				),
+				created_at = unixepoch()`
 		)
 		.bind(id, voter, kind, Number(isOnSite))
 		.run();
@@ -275,13 +288,20 @@ export const getSignal = (db: D1Database, id: number, voter: string) =>
 		.bind(id, voter)
 		.first<'sigue' | 'arreglado'>('kind');
 
+// La distancia es la misma de findNearby; el medio metro iguala su redondeo.
 const ADMIN_COLUMNS = `id, kind, status, lat, lng, place, description, photo_key, created_at, on_site,
-	(select count(*) from signals where report_id = reports.id and signals.kind = 'arreglado') as fixed_signals,
+	(
+		select count(*) from signals
+		where report_id = reports.id and signals.kind = 'arreglado' and signals.created_at >= coalesce(
+			(select max(reopened_at) from reopenings where report_id = reports.id), 0
+		)
+	) as fixed_signals,
 	(
 		select count(*) from reports as other
 		where other.kind = reports.kind and other.status = 'publicado' and other.id <> reports.id
-			and abs(other.lat - reports.lat) <= ${NEARBY_METERS / METERS_PER_DEGREE}
-			and abs(other.lng - reports.lng) <= ${NEARBY_METERS / METERS_PER_DEGREE}
+			and (other.lat - reports.lat) * (other.lat - reports.lat)
+				+ (other.lng - reports.lng) * (other.lng - reports.lng)
+				<= ${((NEARBY_METERS + 0.5) / METERS_PER_DEGREE) ** 2}
 	) as nearby`;
 
 export async function listForReview(db: D1Database, statuses: Status[]) {
@@ -290,7 +310,9 @@ export async function listForReview(db: D1Database, statuses: Status[]) {
 			`select ${ADMIN_COLUMNS} from reports
 			 where status in (select value from json_each(?))
 			 order by fixed_signals desc,
-				(photo_key is not null) + on_site + (nearby > 0) desc, created_at
+				(photo_key is not null) + on_site + (nearby > 0) desc,
+				-- Lo pendiente se atiende por orden de llegada; de lo ya revisado importa lo último.
+				iif(status = 'pendiente', created_at, -created_at)
 			 limit 200`
 		)
 		.bind(JSON.stringify(statuses))

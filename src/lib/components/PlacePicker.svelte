@@ -25,6 +25,10 @@
 			const current = createMap({ container, center: start, zoom: lat && lng ? 16 : 11 });
 			current.scrollZoom.disable();
 			map = current;
+			current.on('error', ({ error }) => {
+				console.error('Error del mapa:', error);
+				if (!current.isStyleLoaded() && mapStatus === 'cargando') mapStatus = 'error';
+			});
 			current.on('moveend', (event) => {
 				// Solo cuenta si la persona movió el mapa o usó su ubicación.
 				if (!event.originalEvent && !('located' in event)) return;
@@ -68,6 +72,12 @@
 		message = 'Lugar marcado.';
 	}
 
+	/** El mapa va a lo escrito: si se queda atrás, moverlo cambiaría las coordenadas por otras. */
+	function showTyped() {
+		if (!map || !isInQuito(Number(lat), Number(lng))) return;
+		map.jumpTo({ center: [Number(lng), Number(lat)], zoom: Math.max(map.getZoom(), 16) });
+	}
+
 	// Sin atributo "open": al hidratar, cerraría el panel que la persona ya abrió.
 	let manual: HTMLDetailsElement;
 	$effect(() => {
@@ -108,6 +118,7 @@
 				<input
 					name="lat"
 					bind:value={lat}
+					onchange={showTyped}
 					inputmode="text"
 					autocomplete="off"
 					placeholder="-0.22010"
@@ -118,6 +129,7 @@
 				<input
 					name="lng"
 					bind:value={lng}
+					onchange={showTyped}
 					inputmode="text"
 					autocomplete="off"
 					placeholder="-78.51230"

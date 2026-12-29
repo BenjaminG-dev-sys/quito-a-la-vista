@@ -31,6 +31,7 @@
 		const photo = data.history.slice(reopened + 1).findLast(({ kind }) => kind === 'foto');
 		return photo?.kind === 'foto' ? photo : undefined;
 	});
+	let signalFailed = $state(false);
 	let isSendingPhoto = $state(false);
 	let photoFailed = $state(false);
 </script>
@@ -132,7 +133,19 @@
 		</p>
 
 		{#if report.state !== 'arreglado'}
-			<form method="POST" action="?/senal" {@attach enhance()} class="signals">
+			<form
+				method="POST"
+				action="?/senal"
+				{@attach enhance(() => {
+					signalFailed = false;
+					return async ({ result, update }) => {
+						// Sin esto, una falla de red cambia de página. Y vaciar el formulario quitaría «Estoy en el lugar».
+						if (result.type === 'error') signalFailed = true;
+						else await update({ reset: false });
+					};
+				})}
+				class="signals"
+			>
 				<h2>¿Pasaste por ahí?</h2>
 				{#if !report.isApproximate}<OnSite point={report} />{/if}
 				<div class="row">
@@ -156,7 +169,8 @@
 					</button>
 				</div>
 				<p class="help" role="status">
-					{#if form?.message}{form.message}
+					{#if signalFailed}No pudimos enviar tu respuesta. Revisa tu conexión e intenta de nuevo.
+					{:else if form?.message}{form.message}
 					{:else if data.signal === 'sigue'}Dijiste que sigue ahí. Puedes cambiarlo.
 					{:else if data.signal === 'arreglado'}Dijiste que ya lo arreglaron. Una persona lo
 						comprobará.

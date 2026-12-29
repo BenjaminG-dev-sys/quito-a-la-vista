@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { recordError } from '#lib/server/monitor.ts';
-import { isValidSession } from '#lib/server/security.ts';
+import { isValidSession, network } from '#lib/server/security.ts';
 
 const HALF_YEAR = 180 * 86400;
 
@@ -18,7 +18,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	if (/^\/(api|datos)\//.test(route)) {
-		const { success } = await env.LIMIT.limit({ key: event.getClientAddress() });
+		const { success } = await env.LIMIT.limit({ key: network(event.getClientAddress()) });
 		if (!success) {
 			return new Response('Demasiadas consultas. Espera un minuto.', {
 				status: 429,

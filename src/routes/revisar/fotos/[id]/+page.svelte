@@ -9,10 +9,12 @@
 	const photo = $derived(data.photo);
 	let photoInput: HTMLInputElement;
 	let isPhotoReady = $state(false);
+	let sendFailed = $state(false);
 
-	function keepPhoto(file: File) {
-		setInputFile(photoInput, file);
-		isPhotoReady = true;
+	function keepPhoto(file: File | null) {
+		if (file) setInputFile(photoInput, file);
+		else photoInput.value = '';
+		isPhotoReady = file !== null;
 	}
 </script>
 
@@ -24,7 +26,16 @@
 		method="POST"
 		action="?/publicar"
 		enctype="multipart/form-data"
-		{@attach enhance()}
+		{@attach enhance(() => {
+			sendFailed = false;
+			return async ({ result, update }) => {
+				// Un error o una sesión vencida cambiarían de página y borrarían lo editado y lo cubierto.
+				const isLoggedOut =
+					result.type === 'redirect' && result.location.endsWith('/revisar/entrar');
+				if (result.type === 'error' || isLoggedOut) sendFailed = true;
+				else await update();
+			};
+		})}
 	>
 		<div>
 			<a href="/revisar?ver=fotos">Volver a fotos</a>
@@ -34,7 +45,12 @@
 				Llegó el {formatDate(photo.createdAt)}{photo.isOnSite ? ', enviada desde el lugar' : ''}.
 			</p>
 		</div>
-		{#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
+		{#if sendFailed}
+			<p class="error" role="alert">
+				No se guardó. Revisa tu conexión. Si tu sesión venció, entra en otra pestaña y vuelve a
+				intentar.
+			</p>
+		{:else if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
 		{#if photo.seenLater}
 			<p class="notice">Después de esta foto, el daño se volvió a ver. Compruébalo antes.</p>
 		{/if}

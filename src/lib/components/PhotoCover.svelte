@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { canvasToFile } from '#lib/photo.ts';
 
-	let { src, onready }: { src: string; onready: (file: File) => void } = $props();
+	/** Recibe null mientras la copia cubierta no está lista: la anterior ya no vale. */
+	let { src, onready }: { src: string; onready: (file: File | null) => void } = $props();
 
 	type Box = { x: number; y: number; w: number; h: number };
 	let boxes = $state<Box[]>([]);
@@ -35,7 +36,18 @@
 			context.fillRect(box.x, box.y, box.w, box.h);
 	}
 
-	const save = async () => onready(await canvasToFile(canvas));
+	let turn = 0;
+	async function save() {
+		const current = ++turn;
+		onready(null);
+		try {
+			const file = await canvasToFile(canvas);
+			if (current === turn) onready(file);
+		} catch (cause) {
+			console.error('No se pudo guardar la foto cubierta:', cause);
+			status = 'error';
+		}
+	}
 
 	function position(event: PointerEvent) {
 		const rect = canvas.getBoundingClientRect();
@@ -48,6 +60,8 @@
 	let origin = { x: 0, y: 0 };
 	function start(event: PointerEvent) {
 		if (status !== 'listo') return;
+		turn++;
+		onready(null);
 		canvas.setPointerCapture(event.pointerId);
 		origin = position(event);
 		draft = { ...origin, w: 0, h: 0 };
@@ -64,7 +78,8 @@
 		draw();
 	}
 	function finish() {
-		if (draft && draft.w > 4 && draft.h > 4) boxes.push(draft);
+		if (!draft) return;
+		if (draft.w > 4 && draft.h > 4) boxes.push(draft);
 		draft = null;
 		draw();
 		save();
@@ -86,7 +101,7 @@
 		onpointercancel={finish}
 	></canvas>
 	{#if status === 'error'}
-		<p class="error">La foto no cargó. Actualiza la página.</p>
+		<p class="error">No pudimos preparar la foto. Actualiza la página.</p>
 	{:else}
 		<div class="row">
 			<p class="help">Arrastra sobre la foto para cubrir caras y placas.</p>

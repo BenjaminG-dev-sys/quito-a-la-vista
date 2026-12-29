@@ -11,11 +11,13 @@
 	let photoAction = $state('publicar');
 	let photoInput = $state<HTMLInputElement>();
 	let isPhotoReady = $state(false);
+	let sendFailed = $state(false);
 
-	function keepPhoto(file: File) {
+	function keepPhoto(file: File | null) {
 		if (!photoInput) return;
-		setInputFile(photoInput, file);
-		isPhotoReady = true;
+		if (file) setInputFile(photoInput, file);
+		else photoInput.value = '';
+		isPhotoReady = file !== null;
 	}
 </script>
 
@@ -27,7 +29,16 @@
 		method="POST"
 		action="?/publicar"
 		enctype="multipart/form-data"
-		{@attach enhance()}
+		{@attach enhance(() => {
+			sendFailed = false;
+			return async ({ result, update }) => {
+				// Un error o una sesión vencida cambiarían de página y borrarían lo editado y lo cubierto.
+				const isLoggedOut =
+					result.type === 'redirect' && result.location.endsWith('/revisar/entrar');
+				if (result.type === 'error' || isLoggedOut) sendFailed = true;
+				else await update();
+			};
+		})}
 	>
 		<div>
 			<a href="/revisar">Volver a pendientes</a>
@@ -36,7 +47,12 @@
 				Llegó el {formatDate(report.created_at)}{report.on_site ? ', enviado desde el lugar' : ''}.
 			</p>
 		</div>
-		{#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
+		{#if sendFailed}
+			<p class="error" role="alert">
+				No se guardó. Revisa tu conexión. Si tu sesión venció, entra en otra pestaña y vuelve a
+				intentar.
+			</p>
+		{:else if form?.message}<p class="error" role="alert">{form.message}</p>{/if}
 
 		{#if report.hasPhoto}
 			<fieldset>

@@ -35,6 +35,21 @@ export async function getSecret(db: D1Database) {
 	return secret;
 }
 
+/** En IPv6 una sola conexión recibe millones de direcciones: se cuenta su red /64. */
+export function network(address: string) {
+	if (!address.includes(':')) return address;
+	const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+	if (mapped) return mapped[1];
+	const [head, tail] = address.split('::');
+	const left = head ? head.split(':') : [];
+	const right = tail ? tail.split(':') : [];
+	const zeros = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
+	return [...left, ...Array<string>(zeros).fill('0'), ...right]
+		.slice(0, 4)
+		.map((group) => Number.parseInt(group, 16).toString(16))
+		.join(':');
+}
+
 /** Cuenta un intento y dice si todavía está permitido. La IP se guarda solo como código temporal. */
 export async function allow(
 	db: D1Database,
@@ -45,7 +60,7 @@ export async function allow(
 	now = Math.floor(Date.now() / 1000)
 ) {
 	const window = Math.floor(now / windowSeconds);
-	const key = await sign(await getSecret(db), `${action}:${window}:${address}`);
+	const key = await sign(await getSecret(db), `${action}:${window}:${network(address)}`);
 	const [, counted] = await db.batch<{ count: number }>([
 		db.prepare('delete from attempts where expires_at < ?').bind(now),
 		db

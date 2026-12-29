@@ -116,7 +116,7 @@ El detalle está en [Privacidad](https://quito.integroecuador.dev/privacidad) y 
 
 El respaldo, la restauración, la reversión y las alertas están en la [guía de operación](docs/OPERACION.md).
 
-Para otra ciudad, reemplaza también el límite en `src/lib/geo/`.
+Para otra ciudad, cambia también el límite y el centro en `src/lib/geo/`, `maxBounds` en `src/lib/map/map.ts` y, antes de crear la base, los rangos de `lat` y `lng` en `db/migrations/0001_reports.sql`.
 
 ## Marca
 

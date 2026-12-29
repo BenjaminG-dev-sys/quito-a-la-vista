@@ -1,7 +1,12 @@
 import { env } from 'cloudflare:workers';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { readForm } from '#lib/server/form.ts';
-import { countPendingFixPhotos, deleteFixPhoto, listFixPhotos } from '#lib/server/repairs.ts';
+import {
+	countPendingFixPhotos,
+	deleteFixPhoto,
+	getFixPhoto,
+	listFixPhotos
+} from '#lib/server/repairs.ts';
 import { isTransition, listForReview, transition, type Status } from '#lib/server/reports.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -40,8 +45,10 @@ export const actions: Actions = {
 	},
 	quitar: async ({ request, locals }) => {
 		if (!locals.isReviewer) error(403, 'Entra al panel para continuar.');
-		const key = await deleteFixPhoto(env.DB, Number((await readForm(request)).get('id')));
-		if (key) await env.PHOTOS.delete(key);
+		const id = Number((await readForm(request)).get('id'));
+		const photo = await getFixPhoto(env.DB, id);
+		if (photo) await env.PHOTOS.delete(photo.photoKey);
+		await deleteFixPhoto(env.DB, id);
 		return { saved: true };
 	},
 	salir: ({ cookies }) => {
